@@ -1,0 +1,6 @@
+{
+  "name": "العب نحو - لعبة كروت النحو العربي",
+  "description": "لعبة كروت تفاعلية شيقة لتعليم قواعد النحو العربي والمنافسة الذكية",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128;
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if true;
+      allow create, update: if isValidId(userId);
+      allow delete: if false;
+    }
+
+    // Public Global Leaderboard for top players
+    match /leaderboard/{userId} {
+      allow read: if true;
+      allow create, update: if isValidId(userId);
+      allow delete: if false;
+    }
+
+    // Real-time Game Rooms for online play & private codes
+    match /rooms/{roomCode} {
+      allow read, write: if true;
+    }
+
+    // Matchmaking Queue for 1v1 online pairing
+    match /matchmaking_queue/{userId} {
+      allow read, write: if true;
+    }
+  }
+}
