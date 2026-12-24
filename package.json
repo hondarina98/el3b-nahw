@@ -1,15 +1,19 @@
 {
-  "name": "react-example",
+  "name": "el3ab-nahw",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
+  "description": "العب نحو — لعبة تعليمية تفاعلية لتعلّم قواعد النحو العربي",
   "type": "module",
   "scripts": {
     "dev": "node server.js",
     "build": "vite build",
     "start": "node server.js",
     "preview": "vite preview",
-    "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/game/rules.test.ts src/game/engine.test.ts server/api.test.ts",
+    "test:game": "tsx --test src/game/rules.test.ts src/game/engine.test.ts",
+    "test:api": "tsx --test server/api.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

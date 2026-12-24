@@ -3,926 +3,721 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { GameMode, UserProfile, BotDifficulty, DeckSizeOption, SpecialFeaturesConfig } from '../game/types';
+import {
+  Users,
+  Bot,
+  Timer,
+  GraduationCap,
+  Crown,
+  Bomb,
+  CloudFog,
+  Zap,
+  Copy,
+  Check,
+  Search,
+  KeyRound,
+  Plus,
+  X,
+  ShieldAlert,
+  Sparkles,
+  Lock,
+} from 'lucide-react';
+import { GameMode, UserProfile, BotDifficulty, DeckSizeOption, SpecialFeaturesConfig, GrammarCategory, MatchSnapshot } from '../game/types';
+import { BOT_PROFILES, CATEGORY_META } from '../game/data';
+import { calculateLevelAndXP } from '../game/rules';
 import { soundManager } from '../utils/sound';
-import { createCustomRoom, cancelCustomRoom } from '../utils/auth';
+import { Modal, Alert, Spinner, Toggle } from './ui/Primitives';
 import {
   createOnlineRoom,
   joinOnlineRoom,
   cancelOnlineRoom,
-  subscribeToOnlineRoom,
-  startOnlineMatchmaking,
+  getOnlineRoomState,
+  findOnlineMatch,
+  getQueueStatus,
   cancelOnlineMatchmaking,
 } from '../services/multiplayer';
+import { ApiError } from '../api/client';
 
 interface MatchmakingModalProps {
   isOpen: boolean;
   onClose: () => void;
   userProfile: UserProfile;
+  initialMode?: GameMode | null;
+  initialFocusCategory?: GrammarCategory | null;
+  inline?: boolean;
   onStartGame: (
     mode: GameMode,
     opponent: { name: string; avatar: string; customAvatarUrl?: string; level: number; isBot: boolean },
-    turnTimeSeconds: number, // 0 = unlimited
+    turnTimeSeconds: number,
     options?: {
       deckSize?: DeckSizeOption;
       botDifficulty?: BotDifficulty;
       specialFeatures?: SpecialFeaturesConfig;
+      focusCategory?: GrammarCategory | null;
       onlineRoomCode?: string;
       onlineRole?: 'host' | 'guest';
-      onlineInitialData?: any;
+      onlineInitialState?: MatchSnapshot | null;
     }
   ) => void;
 }
+
+const DIFFICULTIES: Array<{ id: BotDifficulty; label: string; desc: string; icon: string; tone: string }> = [
+  { id: 'easy', label: 'سهل', desc: 'بطيء وأحياناً يخطئ — مثالي للمبتدئين', icon: '🌱', tone: 'bg-[#ecfdf5] border-[#a7f3d0] text-[#047857]' },
+  { id: 'medium', label: 'متوسط', desc: 'يفهم الحركات ويحافظ على الجوكر', icon: '🦉', tone: 'bg-[#eff6ff] border-[#bfdbfe] text-[#1d4ed8]' },
+  { id: 'hard', label: 'صعب', desc: 'يحلل الموقف ويختار الحركة الأعلى نقاطاً', icon: '🦁', tone: 'bg-[#fff7ed] border-[#fed7aa] text-[#c2410c]' },
+  { id: 'legendary', label: 'أسطوري', desc: 'أفضل منطق متاح، بلا أخطاء ولا غش', icon: '👑', tone: 'bg-[#faf5ff] border-[#e9d5ff] text-[#7e22ce]' },
+];
 
 export const MatchmakingModal: React.FC<MatchmakingModalProps> = ({
   isOpen,
   onClose,
   userProfile,
+  initialMode = null,
+  initialFocusCategory = null,
+  inline = false,
   onStartGame,
 }) => {
-  // Views: 'modes' | 'bot_config' | 'searching' | 'no_players' | 'create_room' | 'join_room'
-  const [view, setView] = useState<'modes' | 'bot_config' | 'searching' | 'no_players' | 'create_room' | 'join_room'>('modes');
-  const [selectedTurnTime, setSelectedTurnTime] = useState<number>(30); // in seconds
+  const [mode, setMode] = useState<'bot' | 'blitz' | 'expert' | 'tutorial' | 'online'>('bot');
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium');
-  const [deckSize, setDeckSize] = useState<DeckSizeOption>('large'); // default 60 cards
+  const [deckSize, setDeckSize] = useState<DeckSizeOption>('large');
+  const [turnSeconds, setTurnSeconds] = useState<number>(30);
   const [specialFeatures, setSpecialFeatures] = useState<SpecialFeaturesConfig>({
     tickingBomb: false,
     fogOfWar: false,
     suddenDeathDuel: false,
   });
+  const [focusCategory, setFocusCategory] = useState<GrammarCategory | null>(initialFocusCategory || null);
 
-  const [roomCodeInput, setRoomCodeInput] = useState<string>('');
-  const [roomError, setRoomError] = useState<string | null>(null);
-  const [generatedRoomCode, setGeneratedRoomCode] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [searchTimer, setSearchTimer] = useState<number>(0);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  // Level 7 Requirement check for playing against real players (with Admin bypass)
-  const isOnlineUnlocked = !!userProfile.isAdmin || userProfile.level >= 7;
-  const [levelLockNotice, setLevelLockNotice] = useState<string | null>(null);
+  // Online states
+  const [onlineView, setOnlineView] = useState<'options' | 'waiting_room' | 'join' | 'searching'>('options');
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [roomRemaining, setRoomRemaining] = useState(300);
+  const [copied, setCopied] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [searchSeconds, setSearchSeconds] = useState(0);
 
-  // 5-minute countdown for room waiting & cancel confirmation
-  const [roomRemainingSeconds, setRoomRemainingSeconds] = useState<number>(300);
-  const [showCancelRoomConfirm, setShowCancelRoomConfirm] = useState<boolean>(false);
-  const [isPendingModalClose, setIsPendingModalClose] = useState<boolean>(false);
+  const userLevel = calculateLevelAndXP(userProfile.xp || 0).level;
+  const onlineUnlocked = !!userProfile.isAdmin || userLevel >= 7;
 
-  // Requirement: Exiting via (X) and re-entering "العب الآن" MUST reset state to initial 'modes' view!
-  useEffect(() => {
-    if (isOpen) {
-      setView('modes');
-      setRoomError(null);
-      setRoomCodeInput('');
-      setShowCancelRoomConfirm(false);
-      setIsPendingModalClose(false);
-      setLevelLockNotice(null);
+  const waitingRoomRef = useRef<string | null>(null);
+  const searchingRef = useRef(false);
+  const startedRef = useRef(false);
+
+  const cleanupOnline = () => {
+    if (waitingRoomRef.current) {
+      cancelOnlineRoom(waitingRoomRef.current).catch(() => {});
+      waitingRoomRef.current = null;
     }
-  }, [isOpen]);
-
-  const handleCloseModal = () => {
-    setView('modes');
-    setRoomError(null);
-    onClose();
+    if (searchingRef.current) {
+      cancelOnlineMatchmaking().catch(() => {});
+      searchingRef.current = false;
+    }
   };
 
-  const handleAttemptClose = (isModalExit: boolean) => {
-    if (view === 'create_room' && generatedRoomCode) {
-      setIsPendingModalClose(isModalExit);
-      setShowCancelRoomConfirm(true);
+  useEffect(() => {
+    if (!isOpen) {
+      cleanupOnline();
+      return;
+    }
+    startedRef.current = false;
+    setError(null);
+    setBusy(false);
+    setOnlineView('options');
+    setRoomCode(null);
+    setJoinCode('');
+    setCopied(false);
+    setSearchSeconds(0);
+    setFocusCategory(initialFocusCategory || null);
+    if (initialMode === 'tutorial') setMode('tutorial');
+    else if (initialMode === 'blitz') {
+      setMode('blitz');
+      setDeckSize('small');
+      setTurnSeconds(15);
+    } else if (initialMode === 'expert') {
+      setMode('expert');
+      setBotDifficulty('hard');
+    } else if (initialMode === 'multiplayer') {
+      setMode('online');
     } else {
-      handleCloseModal();
+      setMode('bot');
     }
-  };
+    return () => {
+      cleanupOnline();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialMode, initialFocusCategory]);
 
-  const handleConfirmCancelRoom = () => {
-    if (generatedRoomCode) {
-      cancelOnlineRoom(generatedRoomCode, 'قام المضيف بإلغاء الغرفة.');
-      cancelCustomRoom(generatedRoomCode);
-      setGeneratedRoomCode(null);
-    }
-    setShowCancelRoomConfirm(false);
-    soundManager.playCardSelect();
-    if (isPendingModalClose) {
-      setIsPendingModalClose(false);
-      handleCloseModal();
-    } else {
-      setView('modes');
-    }
-  };
-
-  const handleDismissCancelRoom = () => {
-    setShowCancelRoomConfirm(false);
-    setIsPendingModalClose(false);
-    soundManager.playCardSelect();
-  };
-
-  // 5-minute (300 seconds) expiration timer for waiting room
+  /* ---------------- Waiting room polling ---------------- */
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (view === 'create_room' && generatedRoomCode) {
-      interval = setInterval(() => {
-        setRoomRemainingSeconds((prev) => {
-          if (prev <= 1) {
-            cancelOnlineRoom(generatedRoomCode, 'انتهت صلاحية رمز الغرفة لمرور مهلة 5 دقائق في الانتظار.');
-            cancelCustomRoom(generatedRoomCode);
-            setGeneratedRoomCode(null);
-            soundManager.playMatchError();
-            setRoomError('انتهت صلاحية رمز الغرفة لمرور مهلة 5 دقائق في الانتظار. يرجى إنشاء غرفة جديدة.');
-            setView('modes');
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [view, generatedRoomCode]);
-
-  // Real-time Firestore listener for Host: immediately enter game as soon as guest joins!
-  useEffect(() => {
-    if (view !== 'create_room' || !generatedRoomCode) return;
-
-    const unsubscribe = subscribeToOnlineRoom(generatedRoomCode, (roomData) => {
-      if (!roomData) return;
-
-      if (roomData.status === 'playing' && roomData.guest) {
-        soundManager.playMatchSuccess();
-        onStartGame(
-          'multiplayer',
-          {
-            name: roomData.guest.name,
-            avatar: roomData.guest.avatar,
-            level: roomData.guest.level,
-            isBot: false,
-          },
-          30,
-          {
-            deckSize: 'large',
-            specialFeatures: {
-              tickingBomb: true,
-              fogOfWar: false,
-              suddenDeathDuel: true,
-            },
-            onlineRoomCode: generatedRoomCode,
-            onlineRole: 'host',
-            onlineInitialData: roomData,
-          }
-        );
-      }
-    });
-
-    return () => unsubscribe();
-  }, [view, generatedRoomCode]);
-
-  // Real Online Matchmaking Search (1v1 Live Queue)
-  useEffect(() => {
-    let timerInterval: NodeJS.Timeout;
-    let isCancelled = false;
-    let cleanupFn: (() => void) | null = null;
-
-    if (view === 'searching') {
-      setSearchTimer(0);
-      timerInterval = setInterval(() => {
-        setSearchTimer((prev) => prev + 1);
-      }, 1000);
-
-      startOnlineMatchmaking(
-        userProfile,
-        (roomData, role) => {
-          if (isCancelled) return;
+    if (!isOpen || onlineView !== 'waiting_room' || !roomCode) return;
+    let cancelled = false;
+    const startedAt = Date.now();
+    const poll = async () => {
+      try {
+        const res = await getOnlineRoomState(roomCode);
+        if (cancelled || startedRef.current) return;
+        if (res.status === 'playing' && res.state && res.room.guest) {
+          startedRef.current = true;
           soundManager.playMatchSuccess();
-          const oppData = role === 'host' ? roomData.guest! : roomData.host;
+          waitingRoomRef.current = null;
+          onStartGame(
+            'multiplayer',
+            { name: res.room.guest.name, avatar: res.room.guest.avatar, level: res.room.guest.level, isBot: false },
+            30,
+            { onlineRoomCode: roomCode, onlineRole: 'host', onlineInitialState: res.state, deckSize: 'large' }
+          );
+        } else if (res.status === 'cancelled') {
+          setError(res.room?.cancelReason || 'انتهت صلاحية الغرفة.');
+          waitingRoomRef.current = null;
+          setRoomCode(null);
+          setOnlineView('options');
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.status === 404 || err.status === 410)) {
+          setError(err.message);
+          waitingRoomRef.current = null;
+          setRoomCode(null);
+          setOnlineView('options');
+        }
+      }
+    };
+    poll();
+    const interval = setInterval(() => {
+      poll();
+      setRoomRemaining(Math.max(0, 300 - Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [isOpen, onlineView, roomCode, onStartGame]);
+
+  /* ---------------- Random queue polling ---------------- */
+  useEffect(() => {
+    if (!isOpen || onlineView !== 'searching') return;
+    let cancelled = false;
+    const startedAt = Date.now();
+    const poll = async () => {
+      try {
+        const res = await getQueueStatus();
+        if (cancelled || startedRef.current) return;
+        if (res.status === 'matched' && res.state && res.roomCode) {
+          startedRef.current = true;
+          searchingRef.current = false;
+          soundManager.playMatchSuccess();
           onStartGame(
             'multiplayer',
             {
-              name: oppData.name,
-              avatar: oppData.avatar,
-              level: oppData.level,
+              name: res.room?.guest?.name || 'لاعب أونلاين',
+              avatar: res.room?.guest?.avatar || '🎓',
+              level: res.room?.guest?.level || 7,
               isBot: false,
             },
             30,
-            {
-              deckSize: 'large',
-              specialFeatures: {
-                tickingBomb: true,
-                fogOfWar: false,
-                suddenDeathDuel: true,
-              },
-              onlineRoomCode: roomData.code,
-              onlineRole: role,
-              onlineInitialData: roomData,
-            }
+            { onlineRoomCode: res.roomCode, onlineRole: res.role || 'guest', onlineInitialState: res.state, deckSize: 'large' }
           );
-        },
-        (errMsg) => {
-          if (isCancelled) return;
-          soundManager.playMatchError();
-          setRoomError(errMsg);
-          setView('modes');
         }
-      ).then((unsub) => {
-        if (!isCancelled) {
-          cleanupFn = unsub;
-        } else {
-          unsub();
-        }
-      });
-    }
-
-    return () => {
-      isCancelled = true;
-      if (timerInterval) clearInterval(timerInterval);
-      if (cleanupFn) cleanupFn();
-      cancelOnlineMatchmaking(userProfile.id);
+      } catch {
+        // transient polling error
+      }
     };
-  }, [view]);
+    poll();
+    const interval = setInterval(() => {
+      poll();
+      setSearchSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [isOpen, onlineView, onStartGame]);
 
   if (!isOpen) return null;
 
-  const handleStartBotFlow = () => {
-    soundManager.playCardSelect();
-    setView('bot_config');
+  const handleClose = () => {
+    cleanupOnline();
+    onClose();
   };
 
-  const handleConfirmBotStart = () => {
+  const startBotGame = (forcedMode?: 'bot' | 'blitz' | 'expert' | 'tutorial') => {
+    const m = forcedMode || (mode === 'online' ? 'bot' : mode);
+    setError(null);
+    if (m === 'tutorial') {
+      onStartGame(
+        'tutorial',
+        { name: 'المعلم النحوي (تدريب موجّه)', avatar: '🦉', level: 1, isBot: true },
+        0,
+        {
+          deckSize: 'small',
+          botDifficulty: 'easy',
+          specialFeatures: { tickingBomb: false, fogOfWar: false, suddenDeathDuel: false },
+          focusCategory,
+        }
+      );
+      return;
+    }
+    const difficulty: BotDifficulty = m === 'expert' ? (botDifficulty === 'easy' ? 'hard' : botDifficulty) : botDifficulty;
+    const profile = BOT_PROFILES[difficulty];
+    const effectiveDeck: DeckSizeOption = m === 'blitz' ? 'small' : deckSize;
+    const effectiveTurn = m === 'blitz' ? 15 : turnSeconds;
+    const features: SpecialFeaturesConfig =
+      m === 'expert'
+        ? specialFeatures
+        : specialFeatures;
     soundManager.playCardDraw();
-    const botNames: Record<BotDifficulty, string> = {
-      easy: 'سيبويه الصغير (سهل)',
-      medium: 'المعلم النحوي الذكي (متوسط)',
-      hard: 'فارس الضاد المخضرم (صعب)',
-      legendary: 'إمام النحاة الأسطوري (أسطوري)',
-    };
-    const botAvatars: Record<BotDifficulty, string> = {
-      easy: '🌱',
-      medium: '🦉',
-      hard: '🦁',
-      legendary: '👑',
-    };
-
     onStartGame(
-      'bot',
-      {
-        name: botNames[botDifficulty],
-        avatar: botAvatars[botDifficulty],
-        level: botDifficulty === 'legendary' ? 20 : botDifficulty === 'hard' ? 12 : botDifficulty === 'medium' ? 6 : 2,
-        isBot: true,
-      },
-      selectedTurnTime,
-      {
-        deckSize,
-        botDifficulty,
-        specialFeatures,
-      }
+      m,
+      { name: profile.name, avatar: profile.avatar, level: profile.level, isBot: true },
+      effectiveTurn,
+      { deckSize: effectiveDeck, botDifficulty: difficulty, specialFeatures: features, focusCategory: null }
     );
   };
 
-  const handleStartRandomSearch = () => {
-    if (!isOnlineUnlocked) {
+  const ensureOnline = () => {
+    if (!onlineUnlocked) {
+      setError(`🔒 اللعب أونلاين مع لاعب حقيقي يتطلب المستوى 7. مستواك الحالي ${userLevel} — العب ضد البوت لكسب XP.`);
       soundManager.playMatchError();
-      setLevelLockNotice(`🔒 طور اللعب ضد مستخدمين حقيقيين يفتح بعد الوصول إلى المستوى 7! (مستواك الحالي: ${userProfile.level}). العب ضد الروبوت لكسب نقاط الخبرة (XP) والارتقاء.`);
+      return false;
+    }
+    return true;
+  };
+
+  const handleCreateRoom = async () => {
+    if (!ensureOnline()) return;
+    setError(null);
+    setBusy(true);
+    const res = await createOnlineRoom();
+    setBusy(false);
+    if (!res.success || !res.roomCode) {
+      setError(res.error || 'تعذر إنشاء الغرفة.');
+      soundManager.playMatchError();
       return;
     }
+    waitingRoomRef.current = res.roomCode;
+    setRoomCode(res.roomCode);
+    setRoomRemaining(300);
+    setOnlineView('waiting_room');
     soundManager.playCardSelect();
-    setView('searching');
   };
 
-  const handleCancelSearch = () => {
-    cancelOnlineMatchmaking(userProfile.id);
-    soundManager.playCardSelect();
-    setView('modes');
-  };
-
-  const handleCreateRoomClick = async () => {
-    if (!isOnlineUnlocked) {
-      soundManager.playMatchError();
-      setLevelLockNotice(`🔒 إنشاء الغرف الخاصة للعب الأونلاين يتطلب الوصول إلى المستوى 7! (مستواك الحالي: ${userProfile.level}). العب ضد الروبوت لكسب نقاط الخبرة.`);
-      return;
-    }
-    soundManager.playCardSelect();
-    setRoomError(null);
-    const res = await createOnlineRoom(userProfile);
-    if (res.success && res.roomCode) {
-      setGeneratedRoomCode(res.roomCode);
-      setRoomRemainingSeconds(300);
-      setView('create_room');
-    } else {
-      soundManager.playMatchError();
-      setRoomError(res.error || 'تعذر إنشاء الغرفة في السيرفر. تحقق من اتصال الإنترنت.');
+  const handleCopy = async () => {
+    if (!roomCode) return;
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError('تعذر النسخ التلقائي. انسخ الرمز يدوياً.');
     }
   };
 
-  const handleOpenJoinRoom = () => {
-    if (!isOnlineUnlocked) {
-      soundManager.playMatchError();
-      setLevelLockNotice(`🔒 الانضمام إلى غرف الأونلاين يتطلب الوصول إلى المستوى 7! (مستواك الحالي: ${userProfile.level}). العب ضد الروبوت للارتقاء بمستواك.`);
-      return;
-    }
-    soundManager.playCardSelect();
-    setRoomError(null);
-    setView('join_room');
+  const handleCancelRoom = async () => {
+    if (roomCode) await cancelOnlineRoom(roomCode);
+    waitingRoomRef.current = null;
+    setRoomCode(null);
+    setOnlineView('options');
   };
 
-  const handleCopyCode = () => {
-    if (generatedRoomCode) {
-      navigator.clipboard.writeText(generatedRoomCode);
-      setCopiedCode(true);
-      soundManager.playCardSelect();
-      setTimeout(() => setCopiedCode(false), 2000);
-    }
-  };
-
-  const handleJoinRoomSubmit = async (e: React.FormEvent) => {
+  const handleJoinRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    setRoomError(null);
+    if (!ensureOnline()) return;
+    const code = joinCode.trim();
+    if (!/^\d{4}$/.test(code)) {
+      setError('رمز الغرفة يتكون من 4 أرقام.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const res = await joinOnlineRoom(code);
+    setBusy(false);
+    if (!res.success || !res.state || !res.room) {
+      setError(res.error || 'تعذر الانضمام إلى الغرفة.');
+      soundManager.playMatchError();
+      return;
+    }
+    startedRef.current = true;
+    soundManager.playMatchSuccess();
+    onStartGame(
+      'multiplayer',
+      { name: res.room.host.name, avatar: res.room.host.avatar, level: res.room.host.level, isBot: false },
+      30,
+      { onlineRoomCode: code, onlineRole: 'guest', onlineInitialState: res.state, deckSize: 'large' }
+    );
+  };
 
-    const res = await joinOnlineRoom(roomCodeInput, userProfile);
-    if (res.success && res.roomData) {
+  const handleFindMatch = async () => {
+    if (!ensureOnline()) return;
+    setError(null);
+    setBusy(true);
+    const res = await findOnlineMatch();
+    setBusy(false);
+    if (!res.success) {
+      setError(res.error || 'تعذر البحث عن لاعبين.');
+      soundManager.playMatchError();
+      return;
+    }
+    if (res.matched && res.roomCode && res.state) {
+      startedRef.current = true;
       soundManager.playMatchSuccess();
       onStartGame(
         'multiplayer',
         {
-          name: res.roomData.host.name,
-          avatar: res.roomData.host.avatar,
-          level: res.roomData.host.level,
+          name: res.room?.host?.name || 'لاعب أونلاين',
+          avatar: res.room?.host?.avatar || '🎓',
+          level: res.room?.host?.level || 7,
           isBot: false,
         },
         30,
-        {
-          deckSize: 'large',
-          specialFeatures: {
-            tickingBomb: true,
-            fogOfWar: false,
-            suddenDeathDuel: true,
-          },
-          onlineRoomCode: res.roomData.code,
-          onlineRole: 'guest',
-          onlineInitialData: res.roomData,
-        }
+        { onlineRoomCode: res.roomCode, onlineRole: 'guest', onlineInitialState: res.state, deckSize: 'large' }
       );
-    } else {
-      soundManager.playMatchError();
-      setRoomError(res.error || 'رمز الغرفة غير صحيح أو أن الغرفة غير موجودة حالياً.');
+      return;
     }
+    searchingRef.current = true;
+    setSearchSeconds(0);
+    setOnlineView('searching');
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="w-full max-w-lg bg-slate-900 border-2 border-purple-500/40 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-800 via-indigo-800 to-purple-900 p-4 sm:p-5 text-white flex items-center justify-between border-b border-purple-500/30 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl sm:text-3xl">⚔️</span>
-            <div>
-              <h3 className="text-lg sm:text-xl font-black">طور اللعب والمباريات</h3>
-              <p className="text-xs text-purple-200">اختر نوع المباراة ومستوى التحدي</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleAttemptClose(true)}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold transition-all cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
+  const handleCancelSearch = async () => {
+    searchingRef.current = false;
+    await cancelOnlineMatchmaking();
+    setOnlineView('options');
+  };
 
-        {/* Content based on view */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
-          {/* 1. MAIN MODES LIST */}
-          {view === 'modes' && (
-            <div className="space-y-3">
-              {/* Level Lock Notice Banner */}
-              {levelLockNotice && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-3 rounded-2xl bg-amber-950/80 border-2 border-amber-500/70 text-amber-200 text-xs font-bold flex items-center justify-between shadow-lg"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">⚠️</span>
-                    <span>{levelLockNotice}</span>
+  const modeCards: Array<{ id: 'bot' | 'blitz' | 'expert' | 'tutorial' | 'online'; title: string; desc: string; icon: React.ReactNode; badge?: string }> = [
+    { id: 'bot', title: 'ضد البوت', desc: 'اختر مستوى الصعوبة والإعدادات', icon: <Bot size={20} /> },
+    { id: 'blitz', title: 'مباراة خاطفة', desc: '15 ثانية للدور و20 بطاقة', icon: <Timer size={20} /> },
+    { id: 'expert', title: 'وضع الخبراء', desc: 'بدون الملك والوزير', icon: <Crown size={20} /> },
+    { id: 'tutorial', title: 'تدريب موجّه', desc: 'بلا طاقة ولا مهلة زمنية', icon: <GraduationCap size={20} /> },
+    { id: 'online', title: 'أونلاين', desc: onlineUnlocked ? 'خصم حقيقي أو غرفة خاصة' : 'يتطلب المستوى 7', icon: onlineUnlocked ? <Users size={20} /> : <Lock size={20} /> },
+  ];
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="اختر المباراة"
+      subtitle="كل الأوضاع تلعب بالقواعد نفسها؛ الفرق في الخصم والإعدادات."
+      icon={<Sparkles size={22} />}
+      size="lg"
+      inline={inline}
+      closable={!inline}
+      closeOnBackdrop={!inline}
+    >
+      <div className="space-y-4">
+        {error && (
+          <Alert type="error">
+            <div className="flex items-start justify-between gap-2">
+              <span>{error}</span>
+              <button type="button" onClick={() => setError(null)} aria-label="إغلاق التنبيه"><X size={14} /></button>
+            </div>
+          </Alert>
+        )}
+
+        {onlineView !== 'options' ? (
+          <div className="space-y-4">
+            {onlineView === 'waiting_room' && (
+              <div className="surface p-5 text-center space-y-4">
+                <div className="w-16 h-16 mx-auto rounded-3xl bg-[#ede9fe] flex items-center justify-center text-3xl">🎟️</div>
+                <div>
+                  <h3 className="font-display text-xl font-extrabold">غرفتك جاهزة!</h3>
+                  <p className="text-xs sm:text-sm font-semibold text-[#6e6483] mt-1">شارك الرمز مع صديق ليدخل معك. تنتهي صلاحية الرمز خلال 5 دقائق.</p>
+                </div>
+                <div className="inline-flex items-center gap-3 rounded-3xl border-2 border-dashed border-[#c4b5fd] bg-[#faf7ff] px-6 py-3">
+                  <span className="font-display text-4xl font-extrabold tracking-[0.35em] text-[#4c1d95]" dir="ltr">{roomCode}</span>
+                  <button type="button" className="icon-btn" onClick={handleCopy} aria-label="نسخ الرمز" title="نسخ الرمز">
+                    {copied ? <Check size={18} className="text-[#16a34a]" /> : <Copy size={18} />}
+                  </button>
+                </div>
+                <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#6e6483]">
+                  <Spinner className="w-4 h-4" /> في انتظار انضمام اللاعب الآخر… ({Math.floor(roomRemaining / 60)}:{String(roomRemaining % 60).padStart(2, '0')})
+                </div>
+                <button type="button" className="btn btn-soft w-full" onClick={handleCancelRoom}>إلغاء الغرفة</button>
+              </div>
+            )}
+
+            {onlineView === 'searching' && (
+              <div className="surface p-6 text-center space-y-4">
+                <div className="w-20 h-20 mx-auto rounded-full border-4 border-[#e9dff5] border-t-[#6d28d9] animate-spin" />
+                <div>
+                  <h3 className="font-display text-xl font-extrabold">نبحث عن خصم مناسب…</h3>
+                  <p className="text-xs sm:text-sm font-semibold text-[#6e6483] mt-1 leading-relaxed">
+                    نبحث عن لاعب حقيقي بانتظار المنافسة. بانتظار {searchSeconds} ثانية — يمكنك إلغاء البحث في أي وقت.
+                  </p>
+                </div>
+                <button type="button" className="btn btn-soft w-full" onClick={handleCancelSearch}>إلغاء البحث</button>
+              </div>
+            )}
+
+            {onlineView === 'join' && (
+              <form onSubmit={handleJoinRoom} className="surface p-5 space-y-4">
+                <div className="text-center space-y-1">
+                  <div className="text-3xl">🔑</div>
+                  <h3 className="font-display text-lg font-extrabold">الانضمام إلى غرفة</h3>
+                  <p className="text-xs font-semibold text-[#6e6483]">أدخل رمز الغرفة المكوّن من 4 أرقام الذي شاركه صديقك.</p>
+                </div>
+                <input
+                  className="input text-center text-2xl font-black tracking-[0.5em]"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="1234"
+                  inputMode="numeric"
+                  dir="ltr"
+                  autoFocus
+                  aria-label="رمز الغرفة"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className="btn btn-soft" onClick={() => { setOnlineView('options'); setError(null); }}>رجوع</button>
+                  <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? <Spinner className="w-5 h-5 !text-white" /> : 'دخول الغرفة'}</button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Mode selector */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {modeCards.map((m) => {
+                const active = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(m.id);
+                      setError(null);
+                      if (m.id === 'online' && !onlineUnlocked) ensureOnline();
+                      if (m.id === 'blitz') setDeckSize('small');
+                    }}
+                    className={`rounded-2xl border-2 p-3 text-right transition-all min-h-[92px] flex flex-col justify-between gap-1.5 ${
+                      active ? 'border-[#6d28d9] bg-[#f5f0ff] shadow-sm' : 'border-[#e9dff5] bg-white hover:border-[#c4b5fd]'
+                    } ${m.id === 'online' && !onlineUnlocked ? 'opacity-75' : ''}`}
+                    aria-pressed={active}
+                  >
+                    <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${active ? 'bg-[#6d28d9] text-white' : 'bg-[#f5f0fb] text-[#6d28d9]'}`}>{m.icon}</span>
+                    <span>
+                      <span className="block text-xs font-extrabold text-[#2b1b4f]">{m.title}</span>
+                      <span className="block text-[10px] font-bold text-[#857b98] leading-tight mt-0.5">{m.desc}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* ONLINE PANEL */}
+            {mode === 'online' && (
+              <div className="space-y-3">
+                {!onlineUnlocked ? (
+                  <div className="surface p-5 text-center space-y-3 border-[#fde68a] bg-[#fffbeb]">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-white border border-[#fde68a] flex items-center justify-center"><Lock size={24} className="text-[#b45309]" /></div>
+                    <h3 className="font-display text-lg font-extrabold text-[#78350f]">اللعب أونلاين يُفتح عند المستوى 7</h3>
+                    <p className="text-xs sm:text-sm font-semibold text-[#92400e] leading-relaxed">
+                      مستواك الحالي <strong>{userLevel}</strong>. العب ضد البوت واكسب نقاط الخبرة للوصول إلى المستوى 7. الخادم يتحقق من المستوى ولا يمكن تجاوزه من الواجهة.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-gold"
+                      onClick={() => {
+                        setMode('bot');
+                        setError(null);
+                      }}
+                    >
+                      التدرب ضد البوت أولاً
+                    </button>
                   </div>
+                ) : (
+                  <>
+                    <div className="surface p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-extrabold text-[#2b1b4f] text-sm">مباراة سريعة مع لاعب حقيقي</h3>
+                          <p className="text-[11px] font-bold text-[#6e6483]">نبحث لك عن خصم في غرفة تلقائية بقواعد اللعبة الكاملة.</p>
+                        </div>
+                        <span className="chip bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">مفتوح ✓</span>
+                      </div>
+                      <button type="button" className="btn btn-teal w-full" onClick={handleFindMatch} disabled={busy}>
+                        {busy ? <Spinner className="w-5 h-5 !text-white" /> : (<><Search size={18} /> بحث عن خصم</>)}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="surface p-4 space-y-2.5">
+                        <div className="flex items-center gap-2 text-sm font-extrabold text-[#2b1b4f]"><Plus size={17} className="text-[#6d28d9]" /> إنشاء غرفة خاصة</div>
+                        <p className="text-[11px] font-bold text-[#6e6483] leading-relaxed">احصل على رمز من 4 أرقام وشاركه مع صديق. صالح 5 دقائق.</p>
+                        <button type="button" className="btn btn-soft w-full btn-sm" onClick={handleCreateRoom} disabled={busy}>إنشاء غرفة</button>
+                      </div>
+                      <div className="surface p-4 space-y-2.5">
+                        <div className="flex items-center gap-2 text-sm font-extrabold text-[#2b1b4f]"><KeyRound size={17} className="text-[#0ea5a5]" /> الانضمام برمز</div>
+                        <p className="text-[11px] font-bold text-[#6e6483] leading-relaxed">أدخل رمز غرفة صديقك للانضمام إليه مباشرة.</p>
+                        <button type="button" className="btn btn-soft w-full btn-sm" onClick={() => { setError(null); setOnlineView('join'); }}>لدي رمز غرفة</button>
+                      </div>
+                    </div>
+                    <p className="text-[10px] font-bold text-[#857b98] text-center">المباريات الأونلاين تشمل القنبلة الموقوتة والمبارزة الخاطفة بقواعد الخادم نفسها.</p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* TUTORIAL PANEL */}
+            {mode === 'tutorial' && (
+              <div className="surface p-4 sm:p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <GraduationCap size={20} className="text-[#6d28d9]" />
+                  <h3 className="font-extrabold text-[#2b1b4f]">تدريب موجّه — بلا طاقة ولا مهلة</h3>
+                </div>
+                <p className="text-xs sm:text-sm font-semibold text-[#6e6483] leading-relaxed">
+                  اختر نوعاً نحوياً للتركيز عليه (اختياري)، أو اتركه «شامل» لتدريب كل الأنواع. تظهر تلميحات الكلمات أثناء التدريب فقط.
+                </p>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setLevelLockNotice(null)}
-                    className="text-amber-400 hover:text-white px-2 py-0.5 font-black text-sm cursor-pointer"
+                    onClick={() => setFocusCategory(null)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-extrabold border-2 ${focusCategory === null ? 'border-[#6d28d9] bg-[#f5f0ff] text-[#4c1d95]' : 'border-[#e9dff5] bg-white text-[#6e6483]'}`}
                   >
-                    ✕
+                    شامل
                   </button>
-                </motion.div>
-              )}
-
-              {/* Option 1: Bot Match (Always available) */}
-              <button
-                type="button"
-                onClick={handleStartBotFlow}
-                className="w-full p-4 rounded-2xl bg-gradient-to-r from-purple-900/60 to-indigo-900/40 hover:from-purple-800/80 hover:to-indigo-800/60 border-2 border-purple-500/50 text-right flex items-center justify-between cursor-pointer transition-all shadow-md group"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-600/30 border border-purple-400 flex items-center justify-center text-3xl group-hover:scale-105 transition-transform">
-                    🤖
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-white text-base">مباراة ضد الروبوت الذكي</span>
-                      <span className="text-[10px] bg-purple-500/30 text-purple-200 border border-purple-400/40 px-2 py-0.5 rounded-full font-bold">
-                        4 مستويات
-                      </span>
-                    </div>
-                    <span className="text-xs text-slate-300 block mt-0.5">
-                      سهل، متوسط، صعب، أسطوري • العب واكسب نقاط XP لرفع مستواك
-                    </span>
-                  </div>
-                </div>
-                <span className="text-purple-400 text-xl font-bold group-hover:translate-x-[-4px] transition-transform">
-                  ←
-                </span>
-              </button>
-
-              {/* Option 2: 1v1 Online Matchmaking (Locked until Level 7) */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={handleStartRandomSearch}
-                  className={`w-full p-4 rounded-2xl border-2 text-right flex items-center justify-between transition-all shadow-md group cursor-pointer ${
-                    isOnlineUnlocked
-                      ? 'bg-gradient-to-r from-cyan-950/70 to-blue-950/60 hover:from-cyan-900/70 hover:to-blue-900/70 border-cyan-500/50'
-                      : 'bg-slate-950/80 border-slate-800 opacity-75'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-3xl transition-transform ${
-                      isOnlineUnlocked ? 'bg-cyan-600/30 border border-cyan-400 group-hover:scale-105' : 'bg-slate-800 border border-slate-700 text-slate-500'
-                    }`}>
-                      {isOnlineUnlocked ? '🌐' : '🔒'}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`font-black text-base ${isOnlineUnlocked ? 'text-white' : 'text-slate-400'}`}>
-                          اللعب ضد مستخدمين حقيقيين
-                        </span>
-                        {isOnlineUnlocked ? (
-                          <span className="text-[10px] bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 px-2.5 py-0.5 rounded-full font-bold">
-                            مفتوح ✓
-                          </span>
-                        ) : (
-                          <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold">
-                            🔒 يتطلب المستوى 7
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-slate-400 block mt-0.5">
-                        {isOnlineUnlocked
-                          ? 'بحث أونلاين حي عبر السيرفر ضد لاعبين حقيقيين'
-                          : `مستواك الحالي: ${userProfile.level} • العب ضد الروبوت واكسب نقاط XP لفتح الأونلاين عند المستوى 7`}
-                      </span>
-                    </div>
-                  </div>
-                  <span className={`text-xl font-bold ${isOnlineUnlocked ? 'text-cyan-400 group-hover:translate-x-[-4px]' : 'text-slate-600'}`}>
-                    {isOnlineUnlocked ? '←' : '🔒'}
-                  </span>
-                </button>
-              </div>
-
-              {/* Option 3: Create Custom Room & Join Room (Locked until Level 7) */}
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleCreateRoomClick}
-                  className={`p-3.5 rounded-2xl border text-right flex flex-col justify-between transition-all cursor-pointer ${
-                    isOnlineUnlocked
-                      ? 'bg-slate-800/90 hover:bg-slate-700/90 border-slate-700'
-                      : 'bg-slate-950/70 border-slate-800 opacity-75'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-2xl">{isOnlineUnlocked ? '🏠' : '🔒'}</span>
-                    {!isOnlineUnlocked && (
-                      <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md font-bold">
-                        المستوى 7
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <span className={`font-black text-sm block ${isOnlineUnlocked ? 'text-white' : 'text-slate-400'}`}>
-                      إنشاء غرفة خاصة
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {isOnlineUnlocked ? 'شارك الرمز مع صديقك' : 'مغلق حتى المستوى 7'}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenJoinRoom}
-                  className={`p-3.5 rounded-2xl border text-right flex flex-col justify-between transition-all cursor-pointer ${
-                    isOnlineUnlocked
-                      ? 'bg-slate-800/90 hover:bg-slate-700/90 border-slate-700'
-                      : 'bg-slate-950/70 border-slate-800 opacity-75'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-2xl">{isOnlineUnlocked ? '🔑' : '🔒'}</span>
-                    {!isOnlineUnlocked && (
-                      <span className="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md font-bold">
-                        المستوى 7
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <span className={`font-black text-sm block ${isOnlineUnlocked ? 'text-white' : 'text-slate-400'}`}>
-                      الانضمام برمز
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {isOnlineUnlocked ? 'ادخل لغرفة أعدها صديقك' : 'مغلق حتى المستوى 7'}
-                    </span>
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 2. BOT MATCH CONFIGURATION */}
-          {view === 'bot_config' && (
-            <div className="space-y-4">
-              {/* Bot Difficulty Selection */}
-              <div>
-                <label className="text-xs font-black text-amber-300 block mb-1.5">
-                  🤖 مستوى ذكاء الروبوت (Bot Difficulty):
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    { id: 'easy' as const, label: 'سهل 🌱', desc: 'يرتكب أخطاء ويتأخر' },
-                    { id: 'medium' as const, label: 'متوسط 🦉', desc: 'لعب طبيعي متوازن' },
-                    { id: 'hard' as const, label: 'صعب 🦁', desc: 'سريع ويوفر الجواكر' },
-                    { id: 'legendary' as const, label: 'أسطوري 👑', desc: 'خارق وسريع جداً' },
-                  ].map((lvl) => (
+                  {CATEGORY_META.map((m) => (
                     <button
-                      key={lvl.id}
+                      key={m.id}
                       type="button"
-                      onClick={() => {
-                        soundManager.playCardSelect();
-                        setBotDifficulty(lvl.id);
-                      }}
-                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                        botDifficulty === lvl.id
-                          ? 'bg-purple-600/40 border-purple-400 ring-2 ring-purple-400/50 text-white font-black'
-                          : 'bg-slate-800/70 border-slate-700 hover:border-slate-500 text-slate-300'
-                      }`}
+                      onClick={() => setFocusCategory(m.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-extrabold border-2 ${focusCategory === m.id ? 'border-[#6d28d9] bg-[#f5f0ff] text-[#4c1d95]' : 'border-[#e9dff5] bg-white text-[#6e6483]'}`}
                     >
-                      <span className="block text-xs font-black">{lvl.label}</span>
-                      <span className="block text-[9px] text-slate-400 mt-0.5">{lvl.desc}</span>
+                      {m.label}
                     </button>
                   ))}
                 </div>
+                <button type="button" className="btn btn-primary w-full" onClick={() => startBotGame('tutorial')}>
+                  <GraduationCap size={18} /> ابدأ التدريب
+                </button>
               </div>
+            )}
 
-              {/* Deck Size Selection */}
-              <div>
-                <label className="text-xs font-black text-cyan-300 block mb-1.5">
-                  📦 حجم بنك الكروت (Deck Size):
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'small' as const, label: 'قليل', count: '20 كارت', icon: '🔹' },
-                    { id: 'medium' as const, label: 'متوسط', count: '40 كارت', icon: '🔷' },
-                    { id: 'large' as const, label: 'كثير', count: '60 كارت', icon: '💎' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        soundManager.playCardSelect();
-                        setDeckSize(opt.id);
-                      }}
-                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                        deckSize === opt.id
-                          ? 'bg-cyan-600/30 border-cyan-400 ring-2 ring-cyan-400/50 text-white font-black'
-                          : 'bg-slate-800/70 border-slate-700 hover:border-slate-500 text-slate-300'
-                      }`}
-                    >
-                      <span className="text-sm block">{opt.icon}</span>
-                      <span className="block text-xs font-black">{opt.label}</span>
-                      <span className="block text-[10px] text-cyan-300 font-bold">{opt.count}</span>
-                    </button>
-                  ))}
+            {/* BOT / BLITZ / EXPERT PANEL */}
+            {(mode === 'bot' || mode === 'blitz' || mode === 'expert') && (
+              <div className="space-y-4">
+                {mode === 'expert' && (
+                  <Alert type="info">وضع الخبراء: تُستبعد بطاقتا الملك والوزير من بنك الأشكال — اللعب الخالص بمطابقة الأنواع فقط.</Alert>
+                )}
+                {mode === 'blitz' && (
+                  <Alert type="warning">المباراة الخاطفة: 15 ثانية فقط لكل دور و20 بطاقة كلمة. فكّر بسرعة!</Alert>
+                )}
+
+                <div>
+                  <div className="section-title mb-2">مستوى الخصم (البوت)</div>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                    {DIFFICULTIES.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setBotDifficulty(d.id)}
+                        className={`rounded-2xl border-2 p-3 text-right transition-all min-h-[104px] ${
+                          botDifficulty === d.id ? 'border-[#6d28d9] bg-[#f5f0ff]' : 'border-[#e9dff5] bg-white hover:border-[#c4b5fd]'
+                        }`}
+                        aria-pressed={botDifficulty === d.id}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xl">{d.icon}</span>
+                          <span className={`w-4 h-4 rounded-full border-2 ${botDifficulty === d.id ? 'border-[#6d28d9] bg-[#6d28d9]' : 'border-[#d8cfe6]'}`} />
+                        </div>
+                        <div className="text-sm font-extrabold text-[#2b1b4f] mt-1">{d.label}</div>
+                        <div className="text-[10px] font-bold text-[#857b98] leading-snug mt-0.5">{d.desc}</div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {/* Turn Timer Selection */}
-              <div>
-                <label className="text-xs font-black text-slate-300 block mb-1.5">
-                  ⏱️ وقت الدور لكل لاعب:
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { sec: 15, label: '15 ث' },
-                    { sec: 30, label: '30 ث' },
-                    { sec: 60, label: '60 ث' },
-                    { sec: 0, label: 'مفتوح' },
-                  ].map((item) => (
-                    <button
-                      key={item.sec}
-                      type="button"
-                      onClick={() => setSelectedTurnTime(item.sec)}
-                      className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
-                        selectedTurnTime === item.sec
-                          ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200 font-black'
-                          : 'bg-slate-800/70 border-slate-700 text-slate-300'
-                      }`}
-                    >
-                      <span className="text-xs font-bold">{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Optional Special Features */}
-              <div>
-                <label className="text-xs font-black text-amber-300 block mb-1.5">
-                  ✨ الميزات الخاصة (تحديات إضافية):
-                </label>
-                <div className="space-y-2">
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">💣</span>
-                      <div className="text-right">
-                        <span className="text-xs font-bold text-white block">القنبلة النحوية الموقوتة</span>
-                        <span className="text-[10px] text-slate-400">10 ثوانٍ للحل أو التمرير أو انفجار -2 نقطة</span>
-                      </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="surface p-4 space-y-3">
+                    <div className="text-sm font-extrabold text-[#2b1b4f]">حجم البطاقات</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        ['small', 'صغير', '20'],
+                        ['medium', 'متوسط', '40'],
+                        ['large', 'كبير', '60'],
+                      ] as Array<[DeckSizeOption, string, string]>).map(([id, label, count]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          disabled={mode === 'blitz'}
+                          onClick={() => setDeckSize(id)}
+                          className={`rounded-xl border-2 py-2 text-center transition-all ${mode === 'blitz' ? 'opacity-50' : ''} ${
+                            (mode === 'blitz' ? id === 'small' : deckSize === id) ? 'border-[#0ea5a5] bg-[#ecfdfa] text-[#0b8484]' : 'border-[#e9dff5] bg-white text-[#6e6483]'
+                          }`}
+                        >
+                          <span className="block text-xs font-extrabold">{label}</span>
+                          <span className="block text-[10px] font-bold">{count} بطاقة</span>
+                        </button>
+                      ))}
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={specialFeatures.tickingBomb}
-                      onChange={(e) =>
-                        setSpecialFeatures((prev) => ({ ...prev, tickingBomb: e.target.checked }))
-                      }
-                      className="w-4 h-4 text-purple-600 rounded cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">🌫️</span>
-                      <div className="text-right">
-                        <span className="text-xs font-bold text-white block">ضباب الذاكرة المخفي</span>
-                        <span className="text-[10px] text-slate-400">كشف 5 ثوانٍ ثم تنقلب الكروت للمطابقة من الذاكرة</span>
-                      </div>
+                    <div className="text-sm font-extrabold text-[#2b1b4f] pt-1">مدة الدور</div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {([0, 15, 30, 45] as number[]).map((sec) => {
+                        const effective = mode === 'blitz' ? 15 : sec;
+                        const selected = mode === 'blitz' ? sec === 15 : turnSeconds === sec;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            disabled={mode === 'blitz'}
+                            onClick={() => setTurnSeconds(sec)}
+                            className={`rounded-xl border-2 py-2 text-xs font-extrabold transition-all ${
+                              selected ? 'border-[#0ea5a5] bg-[#ecfdfa] text-[#0b8484]' : 'border-[#e9dff5] bg-white text-[#6e6483]'
+                            }`}
+                          >
+                            {effective === 0 ? 'بلا حد' : `${effective} ث`}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={specialFeatures.fogOfWar}
-                      onChange={(e) =>
-                        setSpecialFeatures((prev) => ({ ...prev, fogOfWar: e.target.checked }))
-                      }
-                      className="w-4 h-4 text-purple-600 rounded cursor-pointer"
-                    />
-                  </label>
+                  </div>
 
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 cursor-pointer">
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">⚡</span>
-                      <div className="text-right">
-                        <span className="text-xs font-bold text-white block">المبارزة الخاطفة</span>
-                        <span className="text-[10px] text-slate-400">سباق سرعة على كارت بالمنتصف لسرقة كارتين</span>
-                      </div>
+                  <div className="surface p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-extrabold text-[#2b1b4f]">
+                      ميزات خاصة <span className="text-[10px] font-bold text-[#857b98]">(اختيارية)</span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={specialFeatures.suddenDeathDuel}
-                      onChange={(e) =>
-                        setSpecialFeatures((prev) => ({ ...prev, suddenDeathDuel: e.target.checked }))
-                      }
-                      className="w-4 h-4 text-purple-600 rounded cursor-pointer"
-                    />
-                  </label>
+                    {[
+                      { key: 'tickingBomb' as const, title: 'القنبلة الموقوتة', desc: 'تظهر بعد كل 3 مطابقات؛ انفجارها -2 نقطة', icon: <Bomb size={16} className="text-[#dc2626]" /> },
+                      { key: 'fogOfWar' as const, title: 'ضباب الذاكرة', desc: 'احفظ الكروت 5 ثوانٍ ثم تنقلب؛ الخطأ يُفقد الدور', icon: <CloudFog size={16} className="text-[#6d28d9]" /> },
+                      { key: 'suddenDeathDuel' as const, title: 'المبارزة الخاطفة', desc: 'بعد مطابقتين: حدّد نوع الكلمة لكسب +2', icon: <Zap size={16} className="text-[#d97706]" /> },
+                    ].map((f) => (
+                      <div key={f.key} className="flex items-center justify-between gap-3 rounded-2xl bg-[#faf7ff] border border-[#eee5f8] px-3 py-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="shrink-0">{f.icon}</span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-[#2b1b4f]">{f.title}</div>
+                            <div className="text-[10px] font-bold text-[#857b98] leading-snug">{f.desc}</div>
+                          </div>
+                        </div>
+                        <Toggle
+                          checked={!!specialFeatures[f.key]}
+                          onChange={(v) => setSpecialFeatures((prev) => ({ ...prev, [f.key]: v }))}
+                          label={f.title}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {/* Start & Back Buttons */}
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={handleConfirmBotStart}
-                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-emerald-500/30 cursor-pointer"
-                >
-                  بدء المباراة الآن 🚀
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('modes')}
-                  className="px-4 py-3.5 rounded-2xl bg-slate-800 text-slate-300 font-bold text-xs sm:text-sm cursor-pointer"
-                >
-                  رجوع
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 3. SEARCHING OVERLAY */}
-          {view === 'searching' && (
-            <div className="p-8 text-center space-y-6">
-              <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-                <div className="absolute inset-0 rounded-full border-4 border-cyan-500/30 border-t-cyan-400 animate-spin" />
-                <span className="text-5xl">{userProfile.avatar}</span>
-              </div>
-              <div>
-                <h4 className="text-lg font-black text-white">جاري البحث عن لاعبين حقيقيين...</h4>
-                <p className="text-xs text-cyan-300 mt-1">
-                  البحث في الغرف المفتوحة • الوقت: {searchTimer} ثوانٍ
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCancelSearch}
-                className="py-2.5 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 cursor-pointer"
-              >
-                إلغاء البحث
-              </button>
-            </div>
-          )}
-
-          {/* 4. NO REAL PLAYERS FOUND NOTICE */}
-          {view === 'no_players' && (
-            <div className="p-6 text-center space-y-5">
-              <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-4xl mx-auto shadow-inner">
-                👥
-              </div>
-              <div>
-                <h4 className="text-lg font-black text-white">لا يوجد لاعبون في الوقت الحالي</h4>
-                <p className="text-xs text-amber-200 mt-1">
-                  حاول ثانية في وقت لاحق، أو يمكنك اللعب فوراً ضد الروبوت بمستوياته الأربعة أو إنشاء غرفة خاصة لمنافسة أصدقائك.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setView('bot_config')}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-sm shadow cursor-pointer transition-all"
-                >
-                  العب ضد الروبوت الذكي الآن 🤖
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('modes')}
-                  className="w-full py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 cursor-pointer"
-                >
-                  العودة للقائمة الرئيسية
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 5. CREATE ROOM */}
-          {view === 'create_room' && generatedRoomCode && (
-            <div className="p-5 text-center space-y-5">
-              <div className="w-14 h-14 rounded-2xl bg-purple-600/20 border border-purple-400 flex items-center justify-center text-3xl mx-auto">
-                🏠
-              </div>
-              <div>
-                <h4 className="text-base font-black text-white">تم إنشاء الغرفة بنجاح!</h4>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  شارك رمز الغرفة التالي مع صديقك ليتمكن من الانضمام إليك:
-                </p>
-              </div>
-
-              {/* Room Code Big Display */}
-              <div className="bg-slate-950 p-4 rounded-2xl border-2 border-purple-500/60 flex items-center justify-between">
-                <span className="text-3xl font-mono font-black text-amber-400 tracking-widest mx-auto">
-                  {generatedRoomCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  className="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow"
-                >
-                  {copiedCode ? 'تم النسخ ✓' : 'نسخ الرمز'}
-                </button>
-              </div>
-
-              {/* 5-minute Countdown & Status Indicator */}
-              <div className="bg-slate-950 p-3 rounded-2xl border border-purple-500/40 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 text-purple-300">
-                  <span className="w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse" />
-                  <span>في انتظار انضمام اللاعب الآخر...</span>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button type="button" className="btn btn-primary btn-lg flex-1" onClick={() => startBotGame()}>
+                    <Bot size={19} />
+                    ابدأ المباراة
+                  </button>
+                  <button type="button" className="btn btn-soft" onClick={handleClose}>إلغاء</button>
                 </div>
-                <div className="flex items-center gap-1.5 font-mono font-black text-amber-300 bg-purple-900/40 px-2.5 py-1 rounded-xl border border-purple-500/40" title="ينتهي الرمز تلقائياً بعد 5 دقائق">
-                  <span>⏳</span>
-                  <span>
-                    {Math.floor(roomRemainingSeconds / 60)}:
-                    {(roomRemainingSeconds % 60).toString().padStart(2, '0')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={() => handleAttemptClose(false)}
-                  className="w-full py-3.5 rounded-2xl bg-red-950/70 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs sm:text-sm font-black cursor-pointer transition-all flex items-center justify-center gap-2"
-                >
-                  <span>✕</span>
-                  <span>إلغاء الغرفة والعودة</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 6. JOIN ROOM */}
-          {view === 'join_room' && (
-            <form onSubmit={handleJoinRoomSubmit} className="space-y-4">
-              <div className="text-right">
-                <h4 className="text-base font-black text-white">الانضمام إلى غرفة برمز:</h4>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  أدخل رمز الغرفة المكون من 4 أرقام الذي شاركه معك صديقك:
+                <p className="text-[10px] font-bold text-[#857b98] text-center flex items-center justify-center gap-1">
+                  <ShieldAlert size={12} /> كل حركة يتحقق منها الخادم؛ البوت يلعب بالقواعد نفسها ولا يعدّل الحالة مباشرة.
                 </p>
               </div>
-
-              {roomError && (
-                <div className="p-3 bg-red-950/70 border border-red-500/60 rounded-xl text-xs text-red-200 font-bold flex items-center gap-2">
-                  <span>⚠️</span>
-                  <span>{roomError}</span>
-                </div>
-              )}
-
-              <div>
-                <input
-                  type="text"
-                  maxLength={4}
-                  required
-                  value={roomCodeInput}
-                  onChange={(e) => setRoomCodeInput(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="مثال: 4892"
-                  className="w-full bg-slate-950 border-2 border-slate-700 rounded-2xl py-3 text-center text-2xl font-mono font-black text-amber-400 tracking-widest focus:border-purple-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={roomCodeInput.length < 4}
-                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 disabled:opacity-50 text-white font-black text-sm shadow cursor-pointer transition-all"
-                >
-                  انضمام للغرفة ✓
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('modes')}
-                  className="px-4 py-3.5 rounded-2xl bg-slate-800 text-slate-300 font-bold text-xs cursor-pointer"
-                >
-                  رجوع
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Cancel Room Confirmation Dialog */}
-        {showCancelRoomConfirm && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-sm bg-slate-900 border-2 border-red-500/60 rounded-3xl p-5 text-center shadow-2xl space-y-4"
-            >
-              <div className="w-12 h-12 rounded-full bg-red-600/20 border border-red-500 text-red-400 flex items-center justify-center text-2xl mx-auto">
-                ⚠️
-              </div>
-              <div>
-                <h4 className="font-black text-white text-base">هل تريد إلغاء الغرفة؟</h4>
-                <p className="text-xs text-slate-300 mt-1">
-                  سيتم إنهاء وحذف رمز الغرفة ({generatedRoomCode}) فوراً حتى وإن لم تنتهِ مدة الـ 5 دقائق.
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={handleConfirmCancelRoom}
-                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs cursor-pointer shadow transition-all"
-                >
-                  نعم، إلغاء الغرفة
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDismissCancelRoom}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer transition-all border border-slate-700"
-                >
-                  لا، متابعة الانتظار
-                </button>
-              </div>
-            </motion.div>
-          </div>
+            )}
+          </>
         )}
-      </motion.div>
-    </div>
+      </div>
+    </Modal>
   );
 };

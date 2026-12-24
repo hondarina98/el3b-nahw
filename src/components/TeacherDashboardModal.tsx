@@ -3,284 +3,650 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { UserProfile } from '../game/types';
+import React, { useEffect, useState } from 'react';
+import {
+  GraduationCap,
+  Lock,
+  Plus,
+  RefreshCw,
+  Users,
+  Copy,
+  Check,
+  Trash2,
+  BarChart3,
+  BookOpen,
+  KeyRound,
+  PlayCircle,
+  Crown,
+} from 'lucide-react';
+import { UserProfile, GrammarCategory } from '../game/types';
+import { CATEGORY_META } from '../game/data';
+import { apiRequest, ApiError } from '../api/client';
+import { Modal, Alert, Spinner, EmptyState, Tabs } from './ui/Primitives';
 import { soundManager } from '../utils/sound';
+import { createOnlineRoom, cancelOnlineRoom } from '../services/multiplayer';
 
 interface TeacherDashboardModalProps {
   isOpen: boolean;
   onClose: () => void;
   userProfile: UserProfile;
   onOpenShop: () => void;
+  onUserUpdated: (user: UserProfile) => void;
 }
 
-export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({
-  isOpen,
-  onClose,
-  userProfile,
-  onOpenShop,
-}) => {
-  const [activeTab, setActiveTab] = useState<'classes' | 'stats' | 'homework' | 'custom_words'>('classes');
-  const [customWordText, setCustomWordText] = useState('');
-  const [customWordCategory, setCustomWordCategory] = useState<'noun' | 'verb' | 'particle' | 'nominal_sentence' | 'verbal_sentence'>('noun');
-  const [customWordsList, setCustomWordsList] = useState<{ id: string; text: string; category: string }[]>([
-    { id: '1', text: 'المُعَلِّمُ مُخْلِصٌ فِي رِسَالَتِهِ', category: 'جملة اسمية' },
-    { id: '2', text: 'يَشْرَحُ الأُسْتَاذُ دَرْسَ النَّحْوِ', category: 'جملة فعلية' },
-    { id: '3', text: 'البَلَاغَةُ', category: 'اسم' },
-  ]);
+interface ClassRow {
+  id: string;
+  name: string;
+  teacherName: string;
+  joinCode: string;
+  joinCodeExpiresAt: number;
+  codeExpired: boolean;
+  studentCount: number;
+  wordCount: number;
+  createdAt: number;
+}
 
-  if (!isOpen) return null;
+interface ReportStudent {
+  displayName: string;
+  avatar: string;
+  level: number;
+  xp: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  accuracyRate: number;
+  nounsMatched: number;
+  verbsMatched: number;
+  particlesMatched: number;
+  sentencesMatched: number;
+}
 
-  const isLocked = !userProfile.isPremium && !userProfile.isAdmin;
+interface ReportData {
+  class: ClassRow;
+  students: ReportStudent[];
+  summary: {
+    studentCount: number;
+    gamesPlayed: number;
+    gamesWon: number;
+    averageAccuracy: number;
+    categoryMatches: { noun: number; verb: number; particle: number; sentences: number };
+  };
+}
 
-  const handleAddCustomWord = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customWordText.trim()) return;
+interface ClassWord {
+  id: string;
+  text: string;
+  category: GrammarCategory;
+  explanation?: string;
+}
 
-    const catLabels: Record<string, string> = {
-      noun: 'اسم',
-      verb: 'فعل',
-      particle: 'حرف',
-      nominal_sentence: 'جملة اسمية',
-      verbal_sentence: 'جملة فعلية',
-    };
+const fmtDate = (ms: number) => {
+  try {
+    return new Date(ms).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch {
+    return '';
+  }
+};
 
-    setCustomWordsList((prev) => [
-      ...prev,
-      {
-        id: `cw_${Date.now()}`,
-        text: customWordText.trim(),
-        category: catLabels[customWordCategory] || 'اسم',
-      },
-    ]);
-    setCustomWordText('');
-    soundManager.playMatchSuccess();
+export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ isOpen, onClose, userProfile, onOpenShop, onUserUpdated }) => {
+  const isPremium = !!(userProfile.isPremium || userProfile.isAdmin);
+
+  const [tab, setTab] = useState<'classes' | 'report' | 'words'>('classes');
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [report, setReport] = useState<ReportData | null>(null);
+  const [words, setWords] = useState<ClassWord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [newClassName, setNewClassName] = useState('');
+  const [newWordText, setNewWordText] = useState('');
+  const [newWordCategory, setNewWordCategory] = useState<GrammarCategory>('noun');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [challengeCode, setChallengeCode] = useState<string | null>(null);
+
+  // Student join
+  const [joinCode, setJoinCode] = useState('');
+  const [studentBusy, setStudentBusy] = useState(false);
+  const [studentError, setStudentError] = useState<string | null>(null);
+  const [studentToast, setStudentToast] = useState<string | null>(null);
+
+  const selectedClass = classes.find((c) => c.id === selectedId) || null;
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="w-full max-w-3xl bg-slate-900 border-2 border-purple-500/40 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-800 via-indigo-800 to-purple-900 p-4 sm:p-5 text-white flex items-center justify-between border-b border-purple-500/30 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">🧑‍🏫</span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg sm:text-xl font-black">لوحة تحكم المعلمين (Teacher Dashboard)</h3>
-                {userProfile.isPremium ? (
-                  <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                    مفعّل VIP ✓
-                  </span>
-                ) : (
-                  <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                    مغلق 🔒
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-purple-200">إدارة فصول الطلاب، إحصائيات الإتقان، وتصميم التحديات المخصصة</p>
-            </div>
-          </div>
+  const loadClasses = async (keepSelected?: string | null) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ success: boolean; classes: ClassRow[] }>('/api/teacher/classes');
+      setClasses(res.classes || []);
+      const id = keepSelected ?? selectedId ?? res.classes?.[0]?.id ?? null;
+      if (id) {
+        setSelectedId(id);
+        await loadReport(id);
+        await loadWords(id);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحميل الفصول.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold text-sm cursor-pointer transition-all"
-          >
-            ✕
-          </button>
+  const loadReport = async (classId: string) => {
+    try {
+      const res = await apiRequest<{ success: boolean } & ReportData>(`/api/teacher/classes/${classId}/report`);
+      setReport({ class: res.class, students: res.students || [], summary: res.summary });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحميل تقرير الفصل.');
+    }
+  };
+
+  const loadWords = async (classId: string) => {
+    try {
+      const res = await apiRequest<{ success: boolean; words: ClassWord[] }>(`/api/teacher/classes/${classId}/words`);
+      setWords(res.words || []);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تحميل كلمات الفصل.');
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    setToast(null);
+    setStudentError(null);
+    setStudentToast(null);
+    setChallengeCode(null);
+    setNewClassName('');
+    setTab('classes');
+    if (isPremium) loadClasses();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isPremium]);
+
+  const handleCreateClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newClassName.trim().length < 2) {
+      setError('اسم الفصل يجب أن يكون حرفين على الأقل.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ success: boolean; class: ClassRow }>('/api/teacher/classes', {
+        method: 'POST',
+        body: JSON.stringify({ name: newClassName.trim() }),
+      });
+      setNewClassName('');
+      soundManager.playMatchSuccess();
+      showToast(`تم إنشاء فصل «${res.class.name}» برمز انضمام صالح 7 أيام.`);
+      await loadClasses(res.class.id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر إنشاء الفصل.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegenerate = async (classId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ success: boolean; class: ClassRow }>(`/api/teacher/classes/${classId}/regenerate-code`, { method: 'POST', body: '{}' });
+      setClasses((prev) => prev.map((c) => (c.id === classId ? res.class : c)));
+      if (report?.class.id === classId) setReport({ ...report, class: res.class });
+      showToast('تم تجديد رمز الانضمام (صالح 7 أيام).');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر تجديد الرمز.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(code);
+      setTimeout(() => setCopiedId(null), 1600);
+    } catch {
+      setError('تعذر النسخ التلقائي؛ انسخ الرمز يدوياً.');
+    }
+  };
+
+  const selectClass = async (id: string) => {
+    setSelectedId(id);
+    setError(null);
+    setChallengeCode(null);
+    await Promise.all([loadReport(id), loadWords(id)]);
+  };
+
+  const handleAddWord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedId) return;
+    if (newWordText.trim().length < 2) {
+      setError('نص الكلمة أو الجملة يجب أن يكون حرفين على الأقل.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ success: boolean; word: ClassWord; class: ClassRow }>(`/api/teacher/classes/${selectedId}/words`, {
+        method: 'POST',
+        body: JSON.stringify({ text: newWordText.trim(), category: newWordCategory }),
+      });
+      setWords((prev) => [...prev, res.word]);
+      setClasses((prev) => prev.map((c) => (c.id === selectedId ? res.class : c)));
+      setNewWordText('');
+      soundManager.playMatchSuccess();
+      showToast('أُضيفت الكلمة إلى بنك كلمات الفصل وستظهر في مباريات الطلاب.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر إضافة الكلمة.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteWord = async (wordId: string) => {
+    if (!selectedId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ success: boolean; class: ClassRow }>(`/api/teacher/classes/${selectedId}/words/${wordId}`, { method: 'DELETE' });
+      setWords((prev) => prev.filter((w) => w.id !== wordId));
+      setClasses((prev) => prev.map((c) => (c.id === selectedId ? res.class : c)));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر حذف الكلمة.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStartClassChallenge = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await createOnlineRoom();
+      if (res.success && res.roomCode) {
+        setChallengeCode(res.roomCode);
+        showToast('تم إنشاء غرفة تحدٍ للفصل. شارك الرمز مع طلابك (المؤهلون للمستوى 7).');
+      } else {
+        setError(res.error || 'تعذر إنشاء غرفة التحدي.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelChallengeRoom = async () => {
+    if (challengeCode) await cancelOnlineRoom(challengeCode);
+    setChallengeCode(null);
+  };
+
+  // Student join/leave
+  const handleJoinClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = joinCode.trim().toUpperCase();
+    if (!code) {
+      setStudentError('أدخل رمز الفصل.');
+      return;
+    }
+    setStudentBusy(true);
+    setStudentError(null);
+    setStudentToast(null);
+    try {
+      const res = await apiRequest<{ success: boolean; message: string; user: UserProfile }>('/api/classes/join', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+      onUserUpdated(res.user);
+      soundManager.playMatchSuccess();
+      setStudentToast(res.message);
+      setJoinCode('');
+    } catch (err) {
+      setStudentError(err instanceof ApiError ? err.message : 'تعذر الانضمام إلى الفصل.');
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const handleLeaveClass = async () => {
+    setStudentBusy(true);
+    setStudentError(null);
+    setStudentToast(null);
+    try {
+      const res = await apiRequest<{ success: boolean; user: UserProfile }>('/api/classes/leave', { method: 'POST', body: '{}' });
+      onUserUpdated(res.user);
+      setStudentToast('غادرت الفصل الدراسي.');
+    } catch (err) {
+      setStudentError(err instanceof ApiError ? err.message : 'تعذر مغادرة الفصل.');
+    } finally {
+      setStudentBusy(false);
+    }
+  };
+
+  const StudentClassCard = () => (
+    <div className="surface p-4 sm:p-5 space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="w-9 h-9 rounded-xl bg-[#d9f5f3] text-[#0b8484] flex items-center justify-center"><KeyRound size={18} /></span>
+        <div>
+          <h3 className="font-extrabold text-[#2b1b4f] text-sm">هل أنت طالب؟ انضم إلى فصل معلمك</h3>
+          <p className="text-[11px] font-bold text-[#6e6483]">أدخل رمز الفصل المكوّن من 6 أحرف. الرمز صالح 7 أيام.</p>
         </div>
-
-        {/* LOCKED STATE (REQUIREMENT: LOCKED UNLESS isPremium: true) */}
-        {isLocked ? (
-          <div className="p-8 sm:p-12 flex flex-col items-center justify-center text-center space-y-5 overflow-y-auto">
-            <div className="w-20 h-20 rounded-3xl bg-purple-900/40 border-2 border-purple-400 text-amber-300 flex items-center justify-center text-4xl shadow-2xl">
-              🔒
-            </div>
-
-            <div className="max-w-md space-y-2">
-              <h4 className="text-xl font-black text-white">لوحة تحكم المعلمين مغلقة</h4>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                هذه الميزة مخصصة للمعلمين وأصحاب اشتراك <strong>VIP Pro</strong> لتمكينهم من إنشاء فصول دراسية، متابعة تقارير إتقان الطلاب، وإعداد اختبارات نحوية خاصة.
-              </p>
-            </div>
-
-            <div className="bg-slate-950/70 border border-purple-500/30 p-4 rounded-2xl max-w-sm w-full text-right text-xs text-slate-300 space-y-2">
-              <span className="font-bold text-amber-300 block">مميزات اشتراك المعلم:</span>
-              <div className="space-y-1">
-                <div>✓ إنشاء غرف وفصول خاصة غير محدودة وبدون قيود المستوى.</div>
-                <div>✓ رسوم بيانية لإتقان الطلاب للأسماء والأفعال والحروف والجمل.</div>
-                <div>✓ إضافة بنك كلمات مخصص خاص بطلابك للمنافسة عليه.</div>
-                <div>✓ فتح مسار الموسم الممتاز (Season Pass Premium) مجاناً.</div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenShop();
-              }}
-              className="py-3.5 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-sm shadow-xl shadow-amber-500/30 cursor-pointer transition-all flex items-center gap-2"
-            >
-              <span>💳</span>
-              <span>تفعيل اشتراك المعلم في المتجر عبر Paymob</span>
-            </button>
+      </div>
+      {studentError && <Alert type="error">{studentError}</Alert>}
+      {studentToast && <Alert type="success">{studentToast}</Alert>}
+      {userProfile.classId ? (
+        <div className="rounded-2xl border-2 border-[#a7e8e5] bg-[#ecfdfa] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-extrabold text-[#0b6b6b]">أنت عضو في فصل: {userProfile.className || 'فصل دراسي'}</div>
+            <div className="text-[11px] font-bold text-[#3b6e6e]">كلمات المعلم المخصصة تُضاف تلقائياً إلى مبارياتك.</div>
           </div>
-        ) : (
-          /* UNLOCKED STATE */
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Tabs */}
-            <div className="flex border-b border-slate-800 bg-slate-950/60 p-2 gap-2 overflow-x-auto no-scrollbar shrink-0">
-              {[
-                { id: 'classes' as const, label: 'فصولي والطلاب', icon: '🏫' },
-                { id: 'stats' as const, label: 'إحصائيات الإتقان', icon: '📊' },
-                { id: 'custom_words' as const, label: 'بنك الكلمات المخصص', icon: '📝' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    activeTab === tab.id
-                      ? 'bg-purple-600 text-white shadow'
-                      : 'bg-slate-800/80 hover:bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  <span>{tab.icon}</span>
-                  <span>{tab.label}</span>
-                </button>
-              ))}
+          <button type="button" className="btn btn-soft btn-sm shrink-0" disabled={studentBusy} onClick={handleLeaveClass}>مغادرة الفصل</button>
+        </div>
+      ) : (
+        <form onSubmit={handleJoinClass} className="flex flex-col sm:flex-row gap-2">
+          <input
+            className="input flex-1 text-center font-black tracking-[0.25em] uppercase"
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+            placeholder="ABC234"
+            dir="ltr"
+            aria-label="رمز الفصل"
+          />
+          <button type="submit" className="btn btn-teal shrink-0" disabled={studentBusy}>
+            {studentBusy ? <Spinner className="w-5 h-5 !text-white" /> : 'انضمام'}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={() => {
+        if (challengeCode) cancelOnlineRoom(challengeCode).catch(() => {});
+        onClose();
+      }}
+      title="لوحة المعلم"
+      subtitle={isPremium ? 'فصول حقيقية، تقارير مبنية على بيانات الطلاب الفعلية، وبنك كلمات مخصص.' : 'ميزة اشتراك المعلمين VIP + يمكن للطلاب الانضمام إلى فصول معلميهم.'}
+      icon={<GraduationCap size={22} />}
+      size="xl"
+    >
+      <div className="space-y-4">
+        {!isPremium ? (
+          <>
+            <div className="rounded-3xl border-2 border-[#ddd6fe] bg-gradient-to-b from-[#f5f0ff] to-white p-5 text-center space-y-3">
+              <div className="w-16 h-16 mx-auto rounded-3xl bg-white border-2 border-[#c4b5fd] flex items-center justify-center text-[#b45309]"><Lock size={28} /></div>
+              <h3 className="font-display text-xl font-extrabold text-[#2b1b4f]">لوحة المعلم متاحة مع اشتراك VIP</h3>
+              <p className="text-xs sm:text-sm font-semibold text-[#6e6483] leading-relaxed max-w-lg mx-auto">
+                أنشئ فصولاً برمز انضمام محدود الصلاحية، تابع تقارير الإتقان الحقيقية لطلابك، وأضف كلمات وجملاً مخصصة تظهر داخل مبارياتهم.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-right max-w-2xl mx-auto text-[11px] font-bold text-[#4b3f68]">
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3">✓ فصول دراسية برمز انضمام وآخر صلاحية</div>
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3">✓ تقارير أداء من بيانات المباريات الفعلية</div>
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3">✓ بنك كلمات مخصص لكل فصل</div>
+              </div>
+              <button type="button" className="btn btn-gold" onClick={() => { onClose(); onOpenShop(); }}>
+                <Crown size={17} /> الاشتراك من المتجر
+              </button>
             </div>
-
-            {/* Content */}
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
-              {activeTab === 'classes' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-black text-white">الفصول الدراسية المسجلة:</h4>
-                    <span className="text-xs text-purple-300 font-bold">2 فصول نشطة • 48 طالباً</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-white text-sm">فصل فرسان الضاد (الصف الخامس)</span>
-                        <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">26 طالباً</span>
-                      </div>
-                      <p className="text-xs text-slate-400">متوسط دقة الإعراب: 89% • آخر نشاط: اليوم</p>
-                      <div className="flex items-center gap-2 pt-1">
-                        <button type="button" className="flex-1 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold cursor-pointer">
-                          عرض تقرير الطلاب
-                        </button>
-                        <button type="button" className="px-3 py-1.5 rounded-xl bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">
-                          بدء غرفة تحدٍ
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-white text-sm">نوابغ سيبويه (الصف السادس)</span>
-                        <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">22 طالباً</span>
-                      </div>
-                      <p className="text-xs text-slate-400">متوسط دقة الإعراب: 94% • آخر نشاط: أمس</p>
-                      <div className="flex items-center gap-2 pt-1">
-                        <button type="button" className="flex-1 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold cursor-pointer">
-                          عرض تقرير الطلاب
-                        </button>
-                        <button type="button" className="px-3 py-1.5 rounded-xl bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">
-                          بدء غرفة تحدٍ
-                        </button>
-                      </div>
-                    </div>
+            <StudentClassCard />
+          </>
+        ) : (
+          <>
+            {error && <Alert type="error">{error}</Alert>}
+            {toast && <Alert type="success">{toast}</Alert>}
+            {challengeCode && (
+              <Alert type="info">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+                  <span>رمز غرفة تحدٍ للفصل: <strong className="text-xl tracking-[0.3em]" dir="ltr">{challengeCode}</strong> — صالح 5 دقائق (يتطلب المستوى 7 للانضمام).</span>
+                  <div className="flex gap-1.5 shrink-0">
+                    <button type="button" className="btn btn-soft btn-sm" onClick={() => handleCopy(challengeCode)}>{copiedId === challengeCode ? <Check size={14} /> : <Copy size={14} />} نسخ</button>
+                    <button type="button" className="btn btn-soft btn-sm" onClick={cancelChallengeRoom}>إلغاء</button>
                   </div>
                 </div>
-              )}
+              </Alert>
+            )}
 
-              {activeTab === 'stats' && (
-                <div className="space-y-4">
-                  <h4 className="text-sm font-black text-white">نسبة إتقان وتفوق الطلاب بحسب القاعدة النحوية:</h4>
+            <Tabs
+              tabs={[
+                { id: 'classes', label: 'فصولي', icon: <Users size={14} /> },
+                { id: 'report', label: 'تقرير الطلاب', icon: <BarChart3 size={14} /> },
+                { id: 'words', label: 'بنك الكلمات', icon: <BookOpen size={14} /> },
+              ]}
+              active={tab}
+              onChange={(id) => setTab(id as any)}
+            />
 
+            {tab === 'classes' && (
+              <div className="space-y-4">
+                <form onSubmit={handleCreateClass} className="surface p-4 flex flex-col sm:flex-row gap-2">
+                  <input
+                    className="input flex-1"
+                    value={newClassName}
+                    onChange={(e) => setNewClassName(e.target.value)}
+                    placeholder="اسم الفصل (مثال: فرسان الضاد — الصف الخامس)"
+                    maxLength={60}
+                    aria-label="اسم الفصل الجديد"
+                  />
+                  <button type="submit" className="btn btn-primary shrink-0" disabled={busy}>
+                    {busy ? <Spinner className="w-5 h-5 !text-white" /> : (<><Plus size={17} /> إنشاء فصل</>)}
+                  </button>
+                </form>
+
+                {loading && classes.length === 0 ? (
+                  <div className="py-8 flex justify-center"><Spinner className="w-7 h-7" /></div>
+                ) : classes.length === 0 ? (
+                  <EmptyState icon="🏫" title="لا توجد فصول بعد" description="أنشئ أول فصل ثم شارك رمز الانضمام مع طلابك." />
+                ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {[
-                      { cat: 'مطابقة الأسماء (مثلث أحمر صغير)', rate: 93, color: 'from-red-500 to-rose-400' },
-                      { cat: 'مطابقة الأفعال (دائرة صفراء صغيرة)', rate: 86, color: 'from-amber-500 to-yellow-400' },
-                      { cat: 'مطابقة الحروف والجر (مربع أزرق)', rate: 79, color: 'from-blue-500 to-cyan-400' },
-                      { cat: 'الجملة الاسمية (مثلث أحمر كبير)', rate: 88, color: 'from-red-600 to-amber-500' },
-                      { cat: 'الجملة الفعلية (دائرة صفراء كبيرة)', rate: 84, color: 'from-amber-600 to-orange-400' },
-                    ].map((item, idx) => (
-                      <div key={idx} className="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span className="text-white">{item.cat}</span>
-                          <span className="text-amber-400 font-mono font-black">{item.rate}%</span>
+                    {classes.map((c) => (
+                      <div key={c.id} className={`rounded-3xl border-2 p-4 space-y-3 ${selectedId === c.id ? 'border-[#6d28d9] bg-[#faf7ff]' : 'border-[#eee5f8] bg-white'}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="font-extrabold text-[#2b1b4f] truncate">{c.name}</h4>
+                            <div className="text-[11px] font-bold text-[#857b98] mt-0.5">{c.studentCount} طالباً • {c.wordCount} كلمة مخصصة</div>
+                          </div>
+                          <button type="button" className="btn btn-soft btn-sm shrink-0" onClick={() => { selectClass(c.id); setTab('report'); }}>تقرير الطلاب</button>
                         </div>
-                        <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-700">
-                          <div className={`h-full rounded-full bg-gradient-to-r ${item.color}`} style={{ width: `${item.rate}%` }} />
+                        <div className="rounded-2xl border-2 border-dashed border-[#c4b5fd] bg-white px-3 py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold text-[#857b98]">رمز الانضمام</div>
+                            <div className={`font-display text-xl font-extrabold tracking-[0.25em] ${c.codeExpired ? 'text-[#b91c1c] line-through' : 'text-[#4c1d95]'}`} dir="ltr">{c.joinCode}</div>
+                            <div className="text-[10px] font-bold text-[#857b98]">{c.codeExpired ? 'انتهت الصلاحية — جدّد الرمز' : `صالح حتى ${fmtDate(c.joinCodeExpiresAt)}`}</div>
+                          </div>
+                          <div className="flex flex-col gap-1.5 shrink-0">
+                            <button type="button" className="btn btn-soft btn-sm" onClick={() => handleCopy(c.joinCode)}>{copiedId === c.joinCode ? <Check size={13} /> : <Copy size={13} />} نسخ</button>
+                            <button type="button" className="btn btn-soft btn-sm" onClick={() => handleRegenerate(c.id)} disabled={busy}><RefreshCw size={13} /> تجديد</button>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button type="button" className="btn btn-teal btn-sm flex-1" onClick={() => { selectClass(c.id); setTab('words'); }}>كلمات الفصل</button>
+                          <button type="button" className="btn btn-soft btn-sm flex-1" onClick={() => { selectClass(c.id); handleStartClassChallenge(); }} disabled={busy}>
+                            <PlayCircle size={14} /> غرفة تحدٍ
+                          </button>
                         </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+                <p className="text-[10px] font-bold text-[#857b98] text-center leading-relaxed">
+                  رمز الانضمام صالح 7 أيام ويمكن تجديده. غرفة التحدي تتبع قواعد الأونلاين: الانضمام يتطلب المستوى 7 (والخادم يتحقق).
+                </p>
+              </div>
+            )}
 
-              {activeTab === 'custom_words' && (
-                <div className="space-y-4">
-                  <form onSubmit={handleAddCustomWord} className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-3">
-                    <h5 className="text-xs font-black text-white">إضافة جملة أو كلمة مخصصة لتحديات طلابك:</h5>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={customWordText}
-                        onChange={(e) => setCustomWordText(e.target.value)}
-                        placeholder="اكتب الجملة أو الكلمة هنا (مثال: القراءة تغذي العقل)"
-                        className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400"
-                      />
-                      <select
-                        value={customWordCategory}
-                        onChange={(e) => setCustomWordCategory(e.target.value as any)}
-                        className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-purple-200 font-bold focus:outline-none focus:border-purple-400"
-                      >
-                        <option value="noun">اسم (مثلث صغير)</option>
-                        <option value="verb">فعل (دائرة صغيرة)</option>
-                        <option value="particle">حرف (مربع)</option>
-                        <option value="nominal_sentence">جملة اسمية (مثلث كبير)</option>
-                        <option value="verbal_sentence">جملة فعلية (دائرة كبيرة)</option>
-                      </select>
-                      <button
-                        type="submit"
-                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs cursor-pointer shadow transition-all shrink-0"
-                      >
-                        إضافة للتحدي +
-                      </button>
-                    </div>
-                  </form>
-
-                  <div className="space-y-2">
-                    <span className="text-xs text-slate-400 block font-bold">الجمل المخصصة الحالية ({customWordsList.length}):</span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {customWordsList.map((w) => (
-                        <div key={w.id} className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/60 flex items-center justify-between">
-                          <span className="font-bold text-xs text-white">{w.text}</span>
-                          <span className="text-[10px] bg-purple-900/60 text-purple-300 px-2 py-0.5 rounded-full border border-purple-500/30">
-                            {w.category}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+            {tab === 'report' && (
+              <div className="space-y-4">
+                {classes.length > 1 && (
+                  <div className="flex gap-2 flex-wrap">
+                    {classes.map((c) => (
+                      <button key={c.id} type="button" onClick={() => selectClass(c.id)} className={`rounded-full px-3 py-1.5 text-xs font-extrabold border-2 ${selectedId === c.id ? 'border-[#6d28d9] bg-[#f5f0ff] text-[#4c1d95]' : 'border-[#e9dff5] bg-white text-[#6e6483]'}`}>{c.name}</button>
+                    ))}
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
+                )}
+                {!report ? (
+                  <div className="py-8 flex justify-center"><Spinner className="w-7 h-7" /></div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <div className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5 text-center">
+                        <div className="text-2xl font-black text-[#6d28d9]">{report.summary.studentCount}</div>
+                        <div className="text-[11px] font-bold text-[#6e6483]">طالباً في الفصل</div>
+                      </div>
+                      <div className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5 text-center">
+                        <div className="text-2xl font-black text-[#0b8484]">{report.summary.gamesPlayed}</div>
+                        <div className="text-[11px] font-bold text-[#6e6483]">مباراة مكتملة</div>
+                      </div>
+                      <div className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5 text-center">
+                        <div className="text-2xl font-black text-[#16a34a]">{report.summary.averageAccuracy}%</div>
+                        <div className="text-[11px] font-bold text-[#6e6483]">متوسط الدقة</div>
+                      </div>
+                      <div className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5 text-center">
+                        <div className="text-2xl font-black text-[#b45309]">{report.summary.gamesWon}</div>
+                        <div className="text-[11px] font-bold text-[#6e6483]">فوز للطلاب</div>
+                      </div>
+                    </div>
+
+                    <div className="surface p-4">
+                      <h4 className="text-sm font-extrabold text-[#2b1b4f] mb-3">المطابقات الناجحة حسب النوع النحوي (كل الفصل)</h4>
+                      <div className="space-y-2.5">
+                        {[
+                          ['الاسم', report.summary.categoryMatches.noun, '#E23D3D'],
+                          ['الفعل', report.summary.categoryMatches.verb, '#F5A623'],
+                          ['الحرف', report.summary.categoryMatches.particle, '#4F7DE0'],
+                          ['الجملتان الاسمية والفعلية', report.summary.categoryMatches.sentences, '#6d28d9'],
+                        ].map(([label, count, color]) => {
+                          const max = Math.max(1, report.summary.categoryMatches.noun, report.summary.categoryMatches.verb, report.summary.categoryMatches.particle, report.summary.categoryMatches.sentences);
+                          return (
+                            <div key={String(label)}>
+                              <div className="flex items-center justify-between text-xs font-extrabold text-[#4b3f68] mb-1">
+                                <span>{label}</span><span>{count}</span>
+                              </div>
+                              <div className="progress-track">
+                                <div className="h-full rounded-full" style={{ width: `${Math.round((Number(count) / max) * 100)}%`, background: String(color) }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {report.students.length === 0 ? (
+                      <EmptyState icon="👥" title="لا يوجد طلاب في الفصل بعد" description="شارك رمز الانضمام من تبويب «فصولي» مع طلابك." />
+                    ) : (
+                      <div className="overflow-x-auto rounded-3xl border-2 border-[#eee5f8] bg-white">
+                        <table className="w-full text-right text-xs">
+                          <thead className="bg-[#faf7ff] text-[#6e6483]">
+                            <tr>
+                              <th className="px-3 py-2.5 font-extrabold">الطالب</th>
+                              <th className="px-3 py-2.5 font-extrabold">المستوى</th>
+                              <th className="px-3 py-2.5 font-extrabold">مباريات</th>
+                              <th className="px-3 py-2.5 font-extrabold">فوز</th>
+                              <th className="px-3 py-2.5 font-extrabold">الدقة</th>
+                              <th className="px-3 py-2.5 font-extrabold">أسماء</th>
+                              <th className="px-3 py-2.5 font-extrabold">أفعال</th>
+                              <th className="px-3 py-2.5 font-extrabold">حروف</th>
+                              <th className="px-3 py-2.5 font-extrabold">جمل</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {report.students.map((s, i) => (
+                              <tr key={`${s.displayName}_${i}`} className="border-t border-[#f1eaf9] font-bold text-[#2b1b4f]">
+                                <td className="px-3 py-2.5 whitespace-nowrap"><span className="ml-1">{s.avatar}</span>{s.displayName}</td>
+                                <td className="px-3 py-2.5">{s.level}</td>
+                                <td className="px-3 py-2.5">{s.gamesPlayed}</td>
+                                <td className="px-3 py-2.5">{s.gamesWon}</td>
+                                <td className="px-3 py-2.5">{s.accuracyRate}%</td>
+                                <td className="px-3 py-2.5">{s.nounsMatched}</td>
+                                <td className="px-3 py-2.5">{s.verbsMatched}</td>
+                                <td className="px-3 py-2.5">{s.particlesMatched}</td>
+                                <td className="px-3 py-2.5">{s.sentencesMatched}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    <p className="text-[10px] font-bold text-[#857b98] text-center">تُبنى التقارير من إحصائيات المباريات المحفوظة على الخادم؛ لا تظهر أسماء المستخدمين أو بريدهم.</p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {tab === 'words' && (
+              <div className="space-y-4">
+                {classes.length === 0 ? (
+                  <EmptyState icon="📝" title="أنشئ فصلاً أولاً" description="بعد إنشاء الفصل يمكنك إضافة كلمات وجمل مخصصة لطلابه." />
+                ) : (
+                  <>
+                    {classes.length > 1 && (
+                      <div className="flex gap-2 flex-wrap">
+                        {classes.map((c) => (
+                          <button key={c.id} type="button" onClick={() => selectClass(c.id)} className={`rounded-full px-3 py-1.5 text-xs font-extrabold border-2 ${selectedId === c.id ? 'border-[#6d28d9] bg-[#f5f0ff] text-[#4c1d95]' : 'border-[#e9dff5] bg-white text-[#6e6483]'}`}>{c.name}</button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="text-xs font-bold text-[#6e6483]">
+                      الفصل الحالي: <strong className="text-[#2b1b4f]">{selectedClass?.name || '—'}</strong> • الكلمات المخصصة تظهر تلقائياً ضمن بطاقات الكلمات في مباريات طلاب هذا الفصل.
+                    </div>
+                    <form onSubmit={handleAddWord} className="surface p-4 space-y-2.5">
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          className="input flex-1"
+                          value={newWordText}
+                          onChange={(e) => setNewWordText(e.target.value)}
+                          placeholder="اكتب كلمة أو جملة (مثال: القِرَاءَةُ تُغَذِّي العَقْلَ)"
+                          maxLength={100}
+                          aria-label="الكلمة أو الجملة"
+                        />
+                        <select
+                          className="input sm:w-[190px] shrink-0"
+                          value={newWordCategory}
+                          onChange={(e) => setNewWordCategory(e.target.value as GrammarCategory)}
+                          aria-label="التصنيف النحوي"
+                        >
+                          {CATEGORY_META.map((m) => (
+                            <option key={m.id} value={m.id}>{m.label} ({m.shapeLabel})</option>
+                          ))}
+                        </select>
+                        <button type="submit" className="btn btn-primary shrink-0" disabled={busy}>إضافة</button>
+                      </div>
+                      <p className="text-[10px] font-bold text-[#857b98]">تأكد من صحة التصنيف النحوي؛ الطلاب سيطابقون الكلمة بالشكل الصحيح.</p>
+                    </form>
+                    {words.length === 0 ? (
+                      <EmptyState icon="📚" title="لا توجد كلمات مخصصة بعد" description="أضف أول كلمة من النموذج أعلاه." />
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {words.map((w) => {
+                          const meta = CATEGORY_META.find((m) => m.id === w.category);
+                          return (
+                            <div key={w.id} className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold text-[#2b1b4f]">{w.text}</div>
+                                <div className="chip bg-[#f5f0ff] text-[#4c1d95] border border-[#e2d7f0] mt-1">{meta?.label || w.category}</div>
+                              </div>
+                              <button type="button" className="icon-btn !w-9 !h-9 text-[#b91c1c]" onClick={() => handleDeleteWord(w.id)} disabled={busy} aria-label={`حذف ${w.text}`}>
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
         )}
-      </motion.div>
-    </div>
+      </div>
+    </Modal>
   );
 };

@@ -4,12 +4,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { Player, MatchMistake, GameMatchSummary } from '../game/types';
-import { AnimatedAvatar } from './AnimatedAvatar';
+import { Trophy, Handshake, BookOpen, RotateCcw, Home, Coins, Zap, Clock, Target, Star } from 'lucide-react';
+import { Player, MatchMistake, GameMatchSummary, MatchRewardSummary } from '../game/types';
 import { soundManager } from '../utils/sound';
 import { triggerHaptic } from '../utils/haptics';
+import { Tabs } from './ui/Primitives';
+import { formatArabicNumber } from '../game/helpers';
 
 interface VictoryModalProps {
   isOpen: boolean;
@@ -18,10 +20,10 @@ interface VictoryModalProps {
   earnedXP: number;
   mistakes: MatchMistake[];
   summary?: GameMatchSummary;
+  rewards?: MatchRewardSummary | null;
   onPlayAgain: () => void;
   onGoHome: () => void;
   onOpenMistakes: () => void;
-  onWatchAdForDoubleXP?: () => void;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -31,261 +33,165 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   earnedXP,
   mistakes,
   summary,
+  rewards,
   onPlayAgain,
   onGoHome,
   onOpenMistakes,
-  onWatchAdForDoubleXP,
 }) => {
   const isWinner = player.score >= opponent.score;
-  const [activeTab, setActiveTab] = useState<'overview' | 'summary'>('overview');
+  const [tab, setTab] = useState<'overview' | 'summary'>('overview');
 
   useEffect(() => {
-    if (isOpen) {
-      if (isWinner) {
-        soundManager.playVictoryFanfare();
-        triggerHaptic('success');
-
-        // Central celebratory confetti
-        confetti({
-          particleCount: 80,
-          spread: 75,
-          origin: { y: 0.55 },
-          colors: ['#A855F7', '#EC4899', '#3B82F6', '#10B981', '#F59E0B'],
-        });
-
-        // Left cannon
-        setTimeout(() => {
-          confetti({
-            particleCount: 50,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0, y: 0.7 },
-            colors: ['#8B5CF6', '#10B981', '#FBBF24'],
-          });
-        }, 220);
-
-        // Right cannon
-        setTimeout(() => {
-          confetti({
-            particleCount: 50,
-            angle: 120,
-            spread: 55,
-            origin: { x: 1, y: 0.7 },
-            colors: ['#EC4899', '#06B6D4', '#F59E0B'],
-          });
-        }, 380);
-      } else {
-        soundManager.playMatchError();
-        triggerHaptic('error');
-      }
+    if (!isOpen) return;
+    setTab('overview');
+    if (isWinner) {
+      soundManager.playVictoryFanfare();
+      triggerHaptic('success');
+      confetti({ particleCount: 70, spread: 70, origin: { y: 0.55 }, colors: ['#6d28d9', '#d9368f', '#0ea5a5', '#f5b324', '#84cc16'] });
+    } else {
+      soundManager.playMatchError();
+      triggerHaptic('error');
     }
   }, [isOpen, isWinner]);
 
   if (!isOpen) return null;
 
-  // Derived or fallback summary values
-  const totalAttempts = player.capturedWords.length + mistakes.length;
-  const accuracyRate = summary?.accuracyRate ?? (totalAttempts > 0 ? Math.round((player.capturedWords.length / totalAttempts) * 100) : 100);
-  const durationSec = summary?.matchDurationSeconds ?? 68;
-  const minutes = Math.floor(durationSec / 60);
-  const seconds = durationSec % 60;
-  const timeFormatted = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  const fastestTime = summary?.fastestMatchTime ? `${Math.floor(summary.fastestMatchTime / 60)}:${(summary.fastestMatchTime % 60).toString().padStart(2, '0')}` : '0:42';
+  const correct = summary?.correctCount ?? player.capturedWords.length;
+  const wrong = summary?.wrongCount ?? mistakes.length;
+  const accuracy = summary?.accuracyRate ?? (correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : 100);
+  const duration = summary?.matchDurationSeconds ?? 0;
+  const minutes = Math.floor(duration / 60);
+  const seconds = duration % 60;
+  const timeFormatted = `${minutes}:${String(seconds).padStart(2, '0')}`;
+  const coinsEarned = rewards?.coinsEarned ?? summary?.coinsEarned ?? 0;
+  const xpEarned = rewards?.earnedXP ?? earnedXP;
+  const jokers = Math.max(0, player.score - player.capturedWords.length);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md">
+    <div className="modal-backdrop !z-[75]" dir="rtl">
       <motion.div
-        initial={{ scale: 0.85, opacity: 0, y: 30 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.85, opacity: 0, y: 30 }}
-        className="w-full max-w-md bg-slate-900 border-2 border-purple-500/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col text-center"
+        initial={{ opacity: 0, y: 22, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="modal-panel max-w-md w-full"
       >
         {/* Header */}
-        <div
-          className={`p-5 text-white border-b ${
-            isWinner
-              ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-400/40'
-              : 'bg-gradient-to-r from-slate-800 via-purple-900 to-slate-800 border-purple-400/30'
-          }`}
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: [0, 1.3, 1] }}
-            transition={{ duration: 0.5 }}
-            className="text-5xl mb-2"
-          >
+        <div className={`px-5 pt-5 pb-4 text-center relative overflow-hidden ${isWinner ? 'bg-gradient-to-b from-[#ecfdf5] to-white' : 'bg-gradient-to-b from-[#f5f0ff] to-white'}`}>
+          <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#c4b5fd]/30 blur-2xl" />
+          <div className="absolute -top-8 -left-8 w-28 h-28 rounded-full bg-[#7dd3d3]/30 blur-2xl" />
+          <motion.div initial={{ scale: 0 }} animate={{ scale: [0, 1.15, 1] }} transition={{ duration: 0.45 }} className="text-5xl mb-2 relative">
             {isWinner ? '🏆' : '🤝'}
           </motion.div>
-          <h3 className="text-2xl font-black">{isWinner ? 'مبروك الفوز يا بطل النحو!' : 'مباراة شيقة ومحاولة رائعة!'}</h3>
-          <p className="text-xs text-white/90 mt-1 font-bold">
-            {isWinner ? 'أداء نحوي رائع وتفوق ساحق في المطابقة!' : 'استمر في الممارسة لتصبح خبيراً في الإعراب'}
+          <h2 className="font-display text-2xl font-extrabold text-[#2b1b4f] relative">
+            {isWinner ? 'مبروك الفوز يا بطل النحو!' : 'مباراة قوية — واصل التدريب!'}
+          </h2>
+          <p className="text-xs sm:text-sm font-semibold text-[#6e6483] mt-1 relative">
+            {isWinner ? 'مطابقة دقيقة وتفكير نحوي ممتاز.' : 'راجع أخطاءك وستلاحظ فرقاً واضحاً في المباراة القادمة.'}
           </p>
         </div>
 
-        {/* Tab Toggle: Result Overview vs Deep Summary */}
-        <div className="flex border-b border-slate-800 bg-slate-950/50 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              setActiveTab('overview');
-            }}
-            className={`flex-1 py-2 text-xs font-black rounded-xl transition-all cursor-pointer ${
-              activeTab === 'overview'
-                ? 'bg-purple-600 text-white shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            🎮 النتيجة والخبرة
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('selection');
-              setActiveTab('summary');
-            }}
-            className={`flex-1 py-2 text-xs font-black rounded-xl transition-all cursor-pointer ${
-              activeTab === 'summary'
-                ? 'bg-purple-600 text-white shadow-md'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            📊 ملخص الأداء والإحصائيات
-          </button>
-        </div>
+        <div className="px-4 sm:px-5 pb-5 space-y-4 overflow-y-auto">
+          <Tabs
+            tabs={[
+              { id: 'overview', label: 'النتيجة والمكافآت', icon: <Trophy size={14} /> },
+              { id: 'summary', label: 'ملخص الأداء', icon: <Target size={14} /> },
+            ]}
+            active={tab}
+            onChange={(id) => setTab(id as any)}
+          />
 
-        <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
-          {activeTab === 'overview' ? (
+          {tab === 'overview' ? (
             <>
-              {/* Scores showdown with Animated Avatars */}
-              <div className="flex items-center justify-around bg-slate-800/80 p-4 rounded-2xl border border-slate-700">
-                {/* Player */}
-                <div className="flex flex-col items-center">
-                  <AnimatedAvatar avatar={player.avatar} size="md" level={player.level} state={isWinner ? 'success' : 'idle'} showSuccessGlow={isWinner} />
-                  <span className="text-xs font-black text-white mt-2">{player.name}</span>
-                  <div className="text-3xl font-black text-emerald-400 mt-0.5">{player.score}</div>
-                  <span className="text-[10px] text-slate-400 font-bold">
-                    {player.capturedWords.length} كارت + {player.score - player.capturedWords.length} جوكر
-                  </span>
+              {/* Score board */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-3xl border-2 border-[#eee5f8] bg-[#faf7ff] p-3.5">
+                <div className="text-center">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-white border-2 border-[#c4b5fd] flex items-center justify-center text-2xl overflow-hidden">
+                    {player.customAvatarUrl ? <img src={player.customAvatarUrl} alt="" className="w-full h-full object-cover" /> : player.avatar}
+                  </div>
+                  <div className="text-[11px] font-extrabold text-[#2b1b4f] mt-1.5 truncate">{player.name}</div>
+                  <div className="font-display text-3xl font-extrabold text-[#6d28d9] leading-tight">{player.score}</div>
+                  <div className="text-[10px] font-bold text-[#857b98]">{player.capturedWords.length} بطاقة + {jokers} جوكر</div>
                 </div>
-
-                <div className="text-xl font-black text-slate-500">VS</div>
-
-                {/* Opponent */}
-                <div className="flex flex-col items-center">
-                  <AnimatedAvatar avatar={opponent.avatar} size="md" level={opponent.level} state={!isWinner ? 'success' : 'idle'} showSuccessGlow={!isWinner} />
-                  <span className="text-xs font-black text-white mt-2">{opponent.name}</span>
-                  <div className="text-3xl font-black text-purple-400 mt-0.5">{opponent.score}</div>
-                  <span className="text-[10px] text-slate-400 font-bold">
-                    {opponent.capturedWords.length} كارت + {opponent.score - opponent.capturedWords.length} جوكر
-                  </span>
+                <div className="text-xs font-black text-[#b8a9d1] px-1">VS</div>
+                <div className="text-center">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-white border-2 border-[#a7e8e5] flex items-center justify-center text-2xl overflow-hidden">
+                    {opponent.customAvatarUrl ? <img src={opponent.customAvatarUrl} alt="" className="w-full h-full object-cover" /> : opponent.avatar}
+                  </div>
+                  <div className="text-[11px] font-extrabold text-[#2b1b4f] mt-1.5 truncate">{opponent.name}</div>
+                  <div className="font-display text-3xl font-extrabold text-[#0b8484] leading-tight">{opponent.score}</div>
+                  <div className="text-[10px] font-bold text-[#857b98]">{opponent.capturedWords.length} بطاقة</div>
                 </div>
               </div>
 
-              {/* XP Gained & Rewarded Ad to Double XP */}
-              <div className="bg-gradient-to-r from-amber-500/20 to-purple-500/20 border border-amber-500/40 p-3.5 rounded-2xl flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">⚡</span>
-                  <span className="text-xs font-black text-white">الخبرة المكتسبة (XP):</span>
+              {/* Rewards */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb] p-2.5 text-center">
+                  <Zap size={17} className="mx-auto text-[#b45309]" />
+                  <div className="text-sm font-black text-[#92400e] mt-1">+{xpEarned} XP</div>
+                  <div className="text-[10px] font-bold text-[#857b98]">خبرة</div>
                 </div>
-                <span className="text-lg font-black text-amber-400">+{earnedXP} XP</span>
+                <div className="rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb] p-2.5 text-center">
+                  <Coins size={17} className="mx-auto text-[#b45309]" />
+                  <div className="text-sm font-black text-[#92400e] mt-1">+{formatArabicNumber(coinsEarned)}</div>
+                  <div className="text-[10px] font-bold text-[#857b98]">عملة</div>
+                </div>
+                <div className="rounded-2xl border-2 border-[#ddd6fe] bg-[#f5f0ff] p-2.5 text-center">
+                  <Star size={17} className="mx-auto text-[#6d28d9]" />
+                  <div className="text-sm font-black text-[#4c1d95] mt-1">{accuracy}%</div>
+                  <div className="text-[10px] font-bold text-[#857b98]">دقة</div>
+                </div>
               </div>
 
-              {onWatchAdForDoubleXP && (
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    triggerHaptic('medium');
-                    onWatchAdForDoubleXP();
-                  }}
-                  className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/30 cursor-pointer transition-all"
-                >
-                  <span>🎥</span>
-                  <span>ضاعف نقاط الخبرة (+{earnedXP} XP) بمشاهدة إعلان AdMob</span>
-                </motion.button>
+              {rewards?.levelUp && (
+                <div className="rounded-2xl border-2 border-[#bbf7d0] bg-[#f0fdf4] p-3 text-center text-xs font-extrabold text-[#166534]">
+                  🎉 ترقية! وصلت إلى المستوى {rewards.newLevel}
+                  {(rewards.newLevel ?? 0) >= 7 ? ' — اللعب أونلاين متاح الآن!' : ''}
+                </div>
+              )}
+              {!!rewards?.newAchievements?.length && (
+                <div className="rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb] p-3 text-center text-xs font-extrabold text-[#92400e]">
+                  🏅 إنجازات جديدة: {rewards.newAchievements.map((a) => a.title).join('، ')}
+                </div>
               )}
             </>
           ) : (
-            /* Summary Component (ملخص أداء البطل) */
-            <div className="space-y-3 text-right">
-              <div className="p-3 bg-slate-950/70 border border-indigo-500/30 rounded-2xl space-y-2.5">
-                <h4 className="text-xs font-black text-indigo-300 flex items-center justify-between border-b border-slate-800 pb-1.5">
-                  <span>📈 تقرير الأداء النحوي:</span>
-                  <span className="font-mono text-emerald-400">{accuracyRate}% دقة</span>
-                </h4>
-
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block font-bold">دقة الإجابات (Accuracy)</span>
-                    <span className="text-lg font-black text-emerald-400 font-mono">{accuracyRate}%</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block font-bold">مدة المباراة الحالية</span>
-                    <span className="text-lg font-black text-amber-300 font-mono">{timeFormatted}</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block font-bold">أسرع وقت مباراة قياسي</span>
-                    <span className="text-base font-black text-purple-300 font-mono">{fastestTime} ⚡</span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] text-slate-400 block font-bold">الكروت الصحيحة الملتقطة</span>
-                    <span className="text-base font-black text-cyan-300 font-mono">{player.capturedWords.length} كروت</span>
-                  </div>
+            <div className="rounded-3xl border-2 border-[#eee5f8] bg-[#faf7ff] p-4 space-y-3 text-right">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3 text-center">
+                  <div className="text-[10px] font-bold text-[#857b98]">مدة المباراة</div>
+                  <div className="text-lg font-black text-[#2b1b4f] inline-flex items-center gap-1 mt-0.5"><Clock size={15} /> {timeFormatted}</div>
                 </div>
-
-                <div className="flex items-center justify-between pt-1 text-xs text-slate-300 px-1">
-                  <span>أخطاء وقعت فيها: <span className="font-mono text-red-400 font-bold">{mistakes.length}</span></span>
-                  <span>كروت الجوكر والملك: <span className="font-mono text-amber-400 font-bold">{player.jokersPlayed?.length || 0}</span></span>
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3 text-center">
+                  <div className="text-[10px] font-bold text-[#857b98]">بطاقات صحيحة</div>
+                  <div className="text-lg font-black text-[#0b8484] mt-0.5">{correct}</div>
+                </div>
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3 text-center">
+                  <div className="text-[10px] font-bold text-[#857b98]">أخطاء</div>
+                  <div className="text-lg font-black text-[#b91c1c] mt-0.5">{mistakes.length}</div>
+                </div>
+                <div className="rounded-2xl bg-white border border-[#eee5f8] p-3 text-center">
+                  <div className="text-[10px] font-bold text-[#857b98]">بطاقات الجوكر</div>
+                  <div className="text-lg font-black text-[#b45309] mt-0.5">{jokers}</div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Dedicated "تعلم من أخطائك" Section Post-Game */}
           {mistakes.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onOpenMistakes();
-              }}
-              className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-indigo-900 via-purple-900 to-indigo-950 hover:from-indigo-800 border-2 border-indigo-400 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all"
-            >
-              <span>📖</span>
-              <span>مراجعة أخطائك النحوية وتفسيرها العلمي ({mistakes.length})</span>
+            <button type="button" className="btn btn-soft w-full" onClick={onOpenMistakes}>
+              <BookOpen size={17} /> راجع أخطاءك النحوية ({mistakes.length})
             </button>
           ) : (
-            <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-              🌟 ممتاز! لم ترتكب أي أخطاء في هذه المباراة
+            <div className="rounded-2xl border-2 border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2.5 text-center text-xs font-extrabold text-[#166534]">
+              🌟 ممتاز! لم ترتكب أي خطأ في هذه المباراة.
             </div>
           )}
 
-          {/* Action Buttons */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onPlayAgain();
-              }}
-              className="py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
-            >
-              العب مجدداً 🔄
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" className="btn btn-primary" onClick={onPlayAgain}>
+              <RotateCcw size={17} /> العب مجدداً
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onGoHome();
-              }}
-              className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-black text-sm transition-all cursor-pointer"
-            >
-              الرئيسية 🏠
+            <button type="button" className="btn btn-soft" onClick={onGoHome}>
+              <Home size={17} /> الرئيسية
             </button>
           </div>
         </div>

@@ -27,6 +27,8 @@ export interface WordCard {
   text: string;
   subText?: string;
   explanation: string;
+  /** Set by the server for fog-of-war face-down cards; text is withheld. */
+  hidden?: boolean;
 }
 
 export interface ShapeCard {
@@ -86,6 +88,8 @@ export interface DailyChallenge {
   xpReward: number;
   frameReward?: string;
   completed: boolean;
+  claimed?: boolean;
+  readyToClaim?: boolean;
 }
 
 export interface UserStats {
@@ -117,6 +121,15 @@ export interface UserProfile {
   xp: number;
   xpForNextLevel: number;
   stats: UserStats;
+  matchHistory?: Array<{
+    id: string;
+    date: string;
+    mode: GameMode;
+    playerScore: number;
+    opponentScore: number;
+    won: boolean;
+    mistakesCount: number;
+  }>;
   achievements: Achievement[];
   dailyChallenge: DailyChallenge;
   unlockedFrames: string[];
@@ -143,10 +156,24 @@ export interface UserProfile {
   // Daily Login Streak
   loginStreak: number;
   lastLoginDate?: string;
+  lastRewardClaimedKey?: string | null;
+  lastRewardClaimedAt?: number | null;
+  streakInfo?: {
+    todayKey: string;
+    claimedToday: boolean;
+    currentStreak: number;
+    nextStreak: number;
+    coins: number;
+    xp: number;
+  };
+  progressPercent?: number;
 
-  // Security OTP fields (managed on server/Firestore)
-  resetPasswordOtp?: string;
-  otpExpires?: number;
+  // Server-validated classroom membership
+  classId?: string | null;
+  className?: string | null;
+
+  // Season pass claimed rewards (server-authoritative)
+  seasonClaims?: { free?: number[]; premium?: number[] };
 }
 
 export interface GameMatchSummary {
@@ -179,6 +206,7 @@ export interface GameSettings {
   colorBlindMode: boolean;
   darkMode: boolean;
   showHints: boolean;
+  reduceMotion?: boolean;
   cardTheme: GameSettingsCardTheme;
   deckSize?: DeckSizeOption;
   botDifficulty?: BotDifficulty;
@@ -196,5 +224,105 @@ export interface GameHistoryEntry {
   won: boolean;
   opponentName: string;
   mistakesCount: number;
+}
+
+export interface MatchMoveInfo {
+  by: 'player' | 'opponent';
+  shapeLabel?: string;
+  shape?: ShapeType;
+  matchedWordText?: string | null;
+  category?: GrammarCategory;
+  isJoker?: boolean;
+  bonusPoints?: number;
+  slotIndex?: number;
+  drawOnly?: boolean;
+  timestamp: number;
+}
+
+/** Viewer-centric match snapshot returned by the server-authoritative engine. */
+export interface MatchSnapshot {
+  id: string;
+  mode: GameMode;
+  status: 'playing' | 'finished';
+  roomCode?: string | null;
+  turn: 'me' | 'opponent';
+  round: number;
+  feature: 'bomb' | 'fog' | 'duel' | null;
+  cfg: {
+    deckSize: DeckSizeOption;
+    botDifficulty: BotDifficulty;
+    specialFeatures: SpecialFeaturesConfig;
+    turnSeconds: number;
+    focusCategory: GrammarCategory | null;
+    tutorial: boolean;
+  };
+  boardSlots: (WordCard | null)[];
+  wordBankCount: number;
+  shapeBankCount: number;
+  me: {
+    hand: ShapeCard[];
+    capturedCount: number;
+    jokersCount: number;
+    capturedWords: WordCard[];
+    score: number;
+    modifier: number;
+  };
+  opponent: {
+    handCount: number;
+    capturedCount: number;
+    jokersCount: number;
+    score: number;
+  };
+  winner: 'me' | 'opponent' | null;
+  finishReason: string | null;
+  bomb: { holder: 'me' | 'opponent'; expiresAt: number; word: WordCard } | null;
+  duel: { word: WordCard; active: boolean } | null;
+  fogActive: boolean;
+  fogRevealUntil: number;
+  revealed: { slotIndex: number; until: number } | null;
+  lastMove: MatchMoveInfo | null;
+  myLastMove?: MatchMoveInfo | null;
+  opponentLastMove?: MatchMoveInfo | null;
+  lastEvent: { type: string; [key: string]: unknown } | null;
+  mistakes: MatchMistake[];
+  canDraw: boolean;
+  serverNow: number;
+  version: number;
+}
+
+export type MatchMoveType = 'match' | 'draw' | 'pass_bomb' | 'timeout' | 'duel' | 'tick';
+
+export interface MatchMovePayload {
+  moveId: string;
+  type: MatchMoveType;
+  shapeId?: string;
+  wordId?: string;
+  slotIndex?: number;
+  category?: GrammarCategory;
+}
+
+export interface MatchRewardSummary {
+  winner: 'me' | 'opponent';
+  won: boolean;
+  reason: string;
+  playerScore: number;
+  opponentScore: number;
+  earnedXP: number;
+  coinsEarned: number;
+  correctCount: number;
+  wrongCount: number;
+  levelUp?: boolean;
+  newLevel?: number;
+  newAchievements?: Achievement[];
+  user?: UserProfile;
+}
+
+export interface MatchResponse {
+  state: MatchSnapshot;
+  duplicate?: boolean;
+  mismatch?: boolean;
+  fogPenalty?: boolean;
+  rewards?: MatchRewardSummary | null;
+  message?: string;
 }
 

@@ -4,157 +4,65 @@
  */
 
 import React, { useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
+import { Star, Users } from 'lucide-react';
 import { soundManager } from '../utils/sound';
 import { triggerHaptic } from '../utils/haptics';
+import { Modal } from './ui/Primitives';
 
 interface LevelUpModalProps {
   isOpen: boolean;
   newLevel: number;
-  bonusCoins?: number;
   onClose: () => void;
 }
 
-export const LevelUpModal: React.FC<LevelUpModalProps> = ({
-  isOpen,
-  newLevel,
-  bonusCoins = 150,
-  onClose,
-}) => {
+export const LevelUpModal: React.FC<LevelUpModalProps> = ({ isOpen, newLevel, onClose }) => {
   useEffect(() => {
-    if (isOpen) {
-      soundManager.playVictoryFanfare();
-      triggerHaptic('success');
-
-      // Double confetti cannon blast
-      confetti({
-        particleCount: 100,
-        spread: 90,
-        origin: { y: 0.5 },
-        colors: ['#F59E0B', '#10B981', '#6366F1', '#EC4899', '#3B82F6'],
-      });
-
-      const timer1 = setTimeout(() => {
-        confetti({
-          particleCount: 60,
-          angle: 60,
-          spread: 60,
-          origin: { x: 0, y: 0.6 },
-        });
-      }, 250);
-
-      const timer2 = setTimeout(() => {
-        confetti({
-          particleCount: 60,
-          angle: 120,
-          spread: 60,
-          origin: { x: 1, y: 0.6 },
-        });
-      }, 450);
-
-      return () => {
-        clearTimeout(timer1);
-        clearTimeout(timer2);
-      };
-    }
+    if (!isOpen) return;
+    soundManager.playVictoryFanfare();
+    triggerHaptic('success');
+    confetti({ particleCount: 80, spread: 85, origin: { y: 0.5 }, colors: ['#f5b324', '#6d28d9', '#0ea5a5', '#d9368f'] });
+    const t = setTimeout(() => confetti({ particleCount: 45, angle: 60, spread: 55, origin: { x: 0, y: 0.7 } }), 250);
+    return () => clearTimeout(t);
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const isLevel7Unlocked = newLevel >= 7;
+  const onlineUnlocked = newLevel >= 7;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+    <Modal isOpen={isOpen} onClose={onClose} size="sm" closable>
+      <div className="text-center space-y-4 py-1">
         <motion.div
-          initial={{ scale: 0.5, opacity: 0, y: 40 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.7, opacity: 0, y: 40 }}
-          transition={{ type: 'spring', damping: 18, stiffness: 220 }}
-          className="relative w-full max-w-md bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 border-2 border-amber-400 rounded-3xl p-6 sm:p-8 text-center shadow-2xl shadow-amber-500/20 overflow-hidden"
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', damping: 12 }}
+          className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-[#f5b324] to-[#fde68a] border-2 border-[#d9970f] flex items-center justify-center shadow-lg"
         >
-          {/* Animated decorative glow */}
-          <div className="absolute -top-24 -left-24 w-48 h-48 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Celebratory Badge */}
-          <motion.div
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', damping: 12, delay: 0.1 }}
-            className="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-tr from-amber-500 via-yellow-400 to-amber-300 p-1 shadow-2xl shadow-amber-500/50 flex items-center justify-center mb-4"
-          >
-            <div className="w-full h-full rounded-2xl bg-slate-950 flex flex-col items-center justify-center">
-              <span className="text-3xl">⭐</span>
-              <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider">LEVEL UP</span>
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="space-y-2"
-          >
-            <span className="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-black">
-              🎉 ترقية استثنائية!
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white">
-              المستوى <span className="text-amber-400 font-mono">{newLevel}</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 font-bold leading-relaxed">
-              تهانينا يا بطل النحو! لقد أثبت براعتك في تمييز الكلمات والجمل والإعراب.
-            </p>
-          </motion.div>
-
-          {/* Rewards showcase */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.3 }}
-            className="my-5 p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400">مكافأة الارتقاء:</span>
-              <span className="text-sm font-black text-amber-300 flex items-center gap-1.5 font-mono">
-                <span>+{bonusCoins}</span>
-                <span>🪙 عملة ذهبية</span>
-              </span>
-            </div>
-
-            {isLevel7Unlocked ? (
-              <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border border-emerald-500/50 text-right">
-                <div className="flex items-center gap-2 text-emerald-400 font-black text-xs">
-                  <span>🔓</span>
-                  <span>تم فتح طور المنافسة المباشرة أونلاين!</span>
-                </div>
-                <p className="text-[11px] text-emerald-200/90 mt-1 font-bold">
-                  أصبحت الآن مؤهلاً للعب 1v1 ضد لاعبين حقيقيين وإنشاء غرف خاصة بعد وصولك للمستوى 7.
-                </p>
-              </div>
-            ) : (
-              <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700 text-xs text-slate-400 text-right">
-                🎯 تبقّى لك <span className="text-amber-300 font-black font-mono">{Math.max(1, 7 - newLevel)}</span> مستويات لفتح طور اللعب ضد لاعبين حقيقيين (مستوى 7).
-              </div>
-            )}
-          </motion.div>
-
-          {/* Dismiss button */}
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:from-amber-300 text-slate-950 font-black text-sm shadow-xl shadow-amber-500/30 cursor-pointer transition-all"
-          >
-            متابعة اللعب والتألق 🚀
-          </motion.button>
+          <Star size={36} className="text-[#78350f]" fill="#78350f" />
         </motion.div>
+        <div>
+          <span className="chip bg-[#fef3c7] text-[#92400e] border border-[#fde68a]">🎉 ترقية جديدة</span>
+          <h2 className="font-display text-3xl font-extrabold text-[#2b1b4f] mt-2">
+            المستوى <span className="text-[#6d28d9]">{newLevel}</span>
+          </h2>
+          <p className="text-xs sm:text-sm font-semibold text-[#6e6483] leading-relaxed mt-1">
+            استمر في المطابقة الدقيقة؛ كل مستوى يقرّبك من إتقان النحو.
+          </p>
+        </div>
+        {onlineUnlocked ? (
+          <div className="rounded-2xl border-2 border-[#bbf7d0] bg-[#f0fdf4] p-3 text-right">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#166534]"><Users size={16} /> فتحت اللعب أونلاين!</div>
+            <p className="text-[11px] font-bold text-[#166534]/80 mt-1 leading-relaxed">يمكنك الآن إنشاء غرف خاصة والبحث عن خصم حقيقي من «العب الآن».</p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-[#ddd6fe] bg-[#f5f0ff] p-3 text-xs font-bold text-[#5b21b6]">
+            متبقٍ {Math.max(0, 7 - newLevel)} مستويات لفتح اللعب أونلاين مع لاعبين حقيقيين.
+          </div>
+        )}
+        <button type="button" className="btn btn-primary w-full" onClick={onClose}>
+          متابعة اللعب
+        </button>
       </div>
-    </AnimatePresence>
+    </Modal>
   );
 };

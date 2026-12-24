@@ -1,0 +1,32 @@
+{
+  "name": "العب نحو — تعلّم النحو باللعب",
+  "short_name": "العب نحو",
+  "description": "لعبة تعليمية عربية تفاعلية لتعلّم قواعد النحو من خلال بطاقات الأشكال والكلمات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf6ef",
+  "theme_color": "#6d28d9",
+  "icons": [
+    {
+      "src": "/assets/aistudio/watermarked_img_4979133552464234693-Photoroom_a99be156.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/watermarked_img_4979133552464234693-Photoroom_a99be156.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "العب الآن", "url": "/?tab=matches" },
+    { "name": "تعلّم القواعد", "url": "/?tab=learn" },
+    { "name": "المتجر", "url": "/?tab=shop" }
+  ]
+}

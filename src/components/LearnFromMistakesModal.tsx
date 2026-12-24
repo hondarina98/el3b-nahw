@@ -4,8 +4,11 @@
  */
 
 import React from 'react';
-import { motion } from 'motion/react';
+import { BookOpen } from 'lucide-react';
 import { MatchMistake } from '../game/types';
+import { Modal, EmptyState, Alert } from './ui/Primitives';
+import { ShapeGlyph } from './CardViews';
+import { shapeForCategory } from '../game/helpers';
 
 interface LearnFromMistakesModalProps {
   isOpen: boolean;
@@ -13,105 +16,50 @@ interface LearnFromMistakesModalProps {
   mistakes: MatchMistake[];
 }
 
-export const LearnFromMistakesModal: React.FC<LearnFromMistakesModalProps> = ({
-  isOpen,
-  onClose,
-  mistakes,
-}) => {
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="w-full max-w-xl bg-slate-900 border-2 border-indigo-500/40 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-800 via-blue-800 to-indigo-900 p-5 text-white flex items-center justify-between border-b border-indigo-500/30">
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">📖</span>
-            <div>
-              <h3 className="text-xl font-black">تعلم من أخطائك النحوية</h3>
-              <p className="text-xs text-indigo-200">مراجعة البطاقات مع التفسير العلمي المبسط</p>
+export const LearnFromMistakesModal: React.FC<LearnFromMistakesModalProps> = ({ isOpen, onClose, mistakes }) => (
+  <Modal
+    isOpen={isOpen}
+    onClose={onClose}
+    title="تعلّم من أخطائك"
+    subtitle="لكل خطأ سبب نحوي واضح؛ راجعه لتثبيت القاعدة."
+    icon={<BookOpen size={22} />}
+    size="lg"
+    zIndex={85}
+  >
+    {mistakes.length === 0 ? (
+      <EmptyState icon="🌟" title="لا توجد أخطاء في هذه المباراة" description="لقد طابقت جميع البطاقات بدقة نحوية عالية. استمر!" />
+    ) : (
+      <div className="space-y-3">
+        <Alert type="info">سجّلنا {mistakes.length} محاولة تحتاج إلى مراجعة. اقرأ سبب التصنيف الصحيح لكل كلمة.</Alert>
+        {mistakes.map((m, idx) => (
+          <div key={`${m.word.id}_${idx}`} className="rounded-3xl border-2 border-[#eee5f8] bg-white p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-[#f1eaf9] pb-2.5">
+              <span className="text-base font-black text-[#2b1b4f]">{m.word.text}</span>
+              <span className="chip bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]">محاولة غير صحيحة</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="rounded-2xl bg-[#fef2f2] border border-[#fecaca] p-3">
+                <div className="text-[10px] font-bold text-[#857b98] mb-1">الشكل الذي اخترته</div>
+                <div className="flex items-center gap-2 font-extrabold text-[#b91c1c]">
+                  <ShapeGlyph shape={m.attemptedShape.shape} className="w-6 h-6 shrink-0" />
+                  {m.attemptedShape.label}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#f0fdf4] border border-[#bbf7d0] p-3">
+                <div className="text-[10px] font-bold text-[#857b98] mb-1">الشكل الصحيح</div>
+                <div className="flex items-center gap-2 font-extrabold text-[#166534]">
+                  <ShapeGlyph shape={shapeForCategory(m.correctCategory)} className="w-6 h-6 shrink-0" />
+                  {m.correctShapeName}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#f5f0ff] border border-[#e2d7f0] p-3 text-xs leading-relaxed text-[#3b2a63] font-semibold">
+              <div className="font-extrabold text-[#5b21b6] mb-1">القاعدة النحوية</div>
+              {m.explanation || m.word.explanation}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold transition-all cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-5 overflow-y-auto no-scrollbar space-y-4 flex-1">
-          {mistakes.length === 0 ? (
-            <div className="text-center py-12 space-y-3">
-              <span className="text-6xl">🌟</span>
-              <h4 className="text-lg font-black text-white">ما شاء الله! لا توجد أخطاء في هذه المباراة!</h4>
-              <p className="text-sm text-slate-400">
-                لقد طابقت جميع الكروت بدقة نحوية فائقة، استمر على هذا المستوى المميز!
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="bg-amber-950/40 border border-amber-600/40 rounded-2xl p-3 text-xs text-amber-200 flex items-center gap-2">
-                <span>💡</span>
-                <span>
-                  تم تسجيل {mistakes.length} محاولات تحتاج إلى تثبيت القاعدة. راجع الشرح التالي لتحسين أدائك:
-                </span>
-              </div>
-
-              {mistakes.map((m, idx) => (
-                <div
-                  key={`${m.word.id}_${idx}`}
-                  className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-700/60 pb-2">
-                    <span className="text-base font-black text-white">{m.word.text}</span>
-                    <span className="text-xs bg-red-950/60 text-red-400 border border-red-800 px-2.5 py-0.5 rounded-full font-bold">
-                      محاولة غير صحيحة
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-                      <span className="text-slate-400 block mb-0.5">الشكل الذي اخترته:</span>
-                      <span className="font-bold text-red-400">{m.attemptedShape.label}</span>
-                    </div>
-                    <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-                      <span className="text-slate-400 block mb-0.5">الشكل الصحيح المطلوب:</span>
-                      <span className="font-bold text-emerald-400">{m.correctShapeName}</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-indigo-950/50 border border-indigo-500/30 rounded-xl p-3 text-xs text-indigo-100">
-                    <div className="font-black text-indigo-300 mb-1 flex items-center gap-1.5">
-                      <span>🔍</span>
-                      <span>القاعدة النحوية:</span>
-                    </div>
-                    <p className="leading-relaxed">{m.explanation || m.word.explanation}</p>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 border-t border-slate-800 bg-slate-900/80">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all cursor-pointer"
-          >
-            فهمت القاعدة وسأطبقها الآن ✓
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-};
+        ))}
+      </div>
+    )}
+  </Modal>
+);

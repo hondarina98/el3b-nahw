@@ -3,172 +3,138 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
+import React, { useState, useEffect } from 'react';
+import { Flame, Check } from 'lucide-react';
+import { UserProfile } from '../game/types';
+import { streakReward } from '../game/rules';
+import { Modal, Alert, Spinner } from './ui/Primitives';
 import { soundManager } from '../utils/sound';
 import { triggerHaptic } from '../utils/haptics';
 
 interface DailyStreakModalProps {
   isOpen: boolean;
   onClose: () => void;
-  streakDays: number;
-  lastLoginDate?: string;
-  onClaimDailyReward: (day: number, coins: number, xp: number) => void;
+  profile: UserProfile;
+  onClaim: () => Promise<{ success: boolean; error?: string }>;
 }
 
-const STREAK_DAYS_CONFIG = [
-  { day: 1, coins: 50, xp: 50, label: 'اليوم الأول', icon: '🪙' },
-  { day: 2, coins: 100, xp: 80, label: 'اليوم الثاني', icon: '🪙' },
-  { day: 3, coins: 150, xp: 120, label: 'اليوم الثالث', icon: '⚡' },
-  { day: 4, coins: 200, xp: 160, label: 'اليوم الرابع', icon: '🪙' },
-  { day: 5, coins: 300, xp: 200, label: 'اليوم الخامس', icon: '💎' },
-  { day: 6, coins: 450, xp: 250, label: 'اليوم السادس', icon: '🔥' },
-  { day: 7, coins: 750, xp: 500, label: 'اليوم السابع (الكنز الأكبر)', icon: '👑' },
-];
+export const DailyStreakModal: React.FC<DailyStreakModalProps> = ({ isOpen, onClose, profile, onClaim }) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [justClaimed, setJustClaimed] = useState(false);
 
-export const DailyStreakModal: React.FC<DailyStreakModalProps> = ({
-  isOpen,
-  onClose,
-  streakDays,
-  lastLoginDate,
-  onClaimDailyReward,
-}) => {
-  const todayKey = new Date().toISOString().split('T')[0];
-  const isClaimedToday = lastLoginDate === todayKey;
+  useEffect(() => {
+    if (isOpen) {
+      setError(null);
+      setJustClaimed(false);
+      setLoading(false);
+    }
+  }, [isOpen]);
 
-  // The active day in the 7-day cycle (1 to 7) and current cycle counter
-  const currentCycleDay = Math.max(1, ((streakDays - 1) % 7) + 1);
-  const currentCycleNumber = Math.floor((Math.max(1, streakDays) - 1) / 7) + 1;
+  const info = profile.streakInfo;
+  const streak = info?.currentStreak ?? (profile.loginStreak || 1);
+  const claimedToday = info?.claimedToday ?? (profile.lastRewardClaimedKey === profile.dailyChallenge?.dateKey);
+  const nextStreak = info?.nextStreak ?? streak;
+  const todayNumber = claimedToday ? streak : nextStreak;
+  const cycleStart = Math.floor((Math.max(1, todayNumber) - 1) / 7) * 7 + 1;
+  const cycleDays = Array.from({ length: 7 }, (_, i) => {
+    const dayNumber = cycleStart + i;
+    return { dayNumber, dayInCycle: i + 1, ...streakReward(dayNumber) };
+  });
+  const todayReward = streakReward(nextStreak);
 
-  const handleClaim = () => {
-    if (isClaimedToday) return;
-
-    const reward = STREAK_DAYS_CONFIG[currentCycleDay - 1];
-    soundManager.playVictoryFanfare();
-    triggerHaptic('success');
-
-    confetti({
-      particleCount: 70,
-      spread: 60,
-      origin: { y: 0.6 },
-      colors: ['#F97316', '#FBBF24', '#EF4444', '#10B981'],
-    });
-
-    onClaimDailyReward(currentCycleDay, reward.coins, reward.xp);
+  const handleClaim = async () => {
+    if (loading || claimedToday) return;
+    setLoading(true);
+    setError(null);
+    const res = await onClaim();
+    setLoading(false);
+    if (res.success) {
+      setJustClaimed(true);
+      soundManager.playVictoryFanfare();
+      triggerHaptic('success');
+    } else {
+      setError(res.error || 'تعذر استلام المكافأة.');
+      soundManager.playMatchError();
+    }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md">
-        <motion.div
-          initial={{ scale: 0.85, opacity: 0, y: 20 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.85, opacity: 0, y: 20 }}
-          className="w-full max-w-lg bg-slate-900 border-2 border-orange-500/50 rounded-3xl p-5 sm:p-6 shadow-2xl text-white space-y-4 overflow-hidden"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-3">
-              <motion.div
-                animate={{ scale: [1, 1.2, 1], rotate: [0, -6, 6, 0] }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-                className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-orange-600 via-amber-500 to-red-500 flex items-center justify-center text-2xl shadow-lg shadow-orange-500/30"
-              >
-                🔥
-              </motion.div>
-              <div>
-                <h3 className="font-black text-lg text-white">سلسلة الدخول اليومية (Daily Streak)</h3>
-                <p className="text-xs text-orange-400 font-bold">
-                  سلسلتك: <span className="font-mono text-white text-sm">{streakDays}</span> {streakDays === 1 ? 'يوم' : 'أيام متتالية'} • <span className="text-amber-300">الدورة {currentCycleNumber} (اليوم {currentCycleDay}/7)</span>
-                </p>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="سلسلة الدخول اليومية"
+      subtitle="مكافأة واحدة كل يوم (بتوقيت القاهرة) وتحسب على الخادم — لا تتوقف السلسلة عند اليوم السابع."
+      icon={<Flame size={22} className="text-[#f97316]" />}
+      size="lg"
+    >
+      <div className="space-y-4">
+        {error && <Alert type="error">{error}</Alert>}
+        {justClaimed && !error && <Alert type="success">تمت إضافة المكافأة إلى حسابك بنجاح!</Alert>}
+
+        <div className="rounded-3xl bg-gradient-to-l from-[#fff7ed] via-[#fffbeb] to-white border-2 border-[#fed7aa] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-16 h-16 rounded-3xl bg-white border-2 border-[#fdba74] flex items-center justify-center text-3xl shadow-sm">🔥</div>
+            <div>
+              <div className="text-xs font-extrabold text-[#9a3412]">سلسلتك الحالية</div>
+              <div className="font-display text-3xl font-extrabold text-[#2b1b4f] leading-tight">
+                {streak} <span className="text-base font-bold text-[#6e6483]">{streak === 1 ? 'يوم' : 'أيام'}</span>
+              </div>
+              <div className="text-[11px] font-bold text-[#6e6483] mt-0.5">
+                {claimedToday ? 'استلمت مكافأة اليوم — عُد غداً لمواصلة السلسلة.' : `مكافأة اليوم ${nextStreak}: +${todayReward.coins} عملة و+${todayReward.xp} XP`}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onClose();
-              }}
-              className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm cursor-pointer"
-            >
-              ✕
-            </button>
           </div>
-
-          {/* Explanation Banner */}
-          <div className="p-3 rounded-2xl bg-gradient-to-r from-orange-950/60 to-amber-950/60 border border-orange-500/30 text-right text-xs text-slate-300 leading-relaxed font-bold">
-            💡 العب يومياً للحفاظ على شعلة الحماس مشتعلة! كلما زادت أيام السلسلة، تضاعفت العملات الذهبية ونقاط الخبرة حتى تصل إلى كنز اليوم السابع الأسطوري 👑.
+          <div className="rounded-2xl bg-white/80 border border-[#fde68a] p-3 text-[11px] font-bold text-[#854d0e] leading-relaxed sm:max-w-[230px]">
+            <div className="font-extrabold text-[#78350f] mb-1">المعادلة المعتمدة</div>
+            العملات = السلسلة × 50 + (400 إن كانت من مضاعفات 7)
+            <br />
+            الخبرة = السلسلة × 30 + 50
           </div>
+        </div>
 
-          {/* 7-Days Calendar Grid */}
-          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 pt-1">
-            {STREAK_DAYS_CONFIG.map((item) => {
-              const isPast = item.day < currentCycleDay || (item.day === currentCycleDay && isClaimedToday);
-              const isCurrent = item.day === currentCycleDay && !isClaimedToday;
-              const isUpcoming = item.day > currentCycleDay;
-
-              return (
-                <div
-                  key={item.day}
-                  className={`relative p-2.5 rounded-2xl border flex flex-col items-center justify-between text-center transition-all ${
-                    isCurrent
-                      ? 'bg-gradient-to-b from-orange-500/30 to-amber-500/20 border-orange-400 shadow-lg shadow-orange-500/20 scale-105'
-                      : isPast
-                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                      : 'bg-slate-950 border-slate-800 opacity-60'
-                  }`}
-                >
-                  <span className="text-[10px] font-bold text-slate-400">اليوم {item.day}</span>
-                  <div className="text-2xl my-1">{item.icon}</div>
-                  <div className="text-[11px] font-mono font-black text-amber-300">+{item.coins}</div>
-                  <div className="text-[9px] font-mono text-purple-300">+{item.xp} XP</div>
-
-                  {isPast && (
-                    <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
-                      ✓
-                    </div>
-                  )}
-
-                  {isCurrent && (
-                    <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[8px] font-black uppercase tracking-wider">
-                      اليوم
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Claim Action */}
-          <div className="pt-2">
-            {!isClaimedToday ? (
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleClaim}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 hover:from-orange-400 text-slate-950 font-black text-sm shadow-xl shadow-orange-500/30 cursor-pointer transition-all flex items-center justify-center gap-2"
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+          {cycleDays.map((d) => {
+            const isToday = d.dayNumber === todayNumber;
+            const isDone = d.dayNumber < todayNumber || (isToday && claimedToday);
+            return (
+              <div
+                key={d.dayNumber}
+                className={`rounded-2xl border-2 p-2.5 text-center flex flex-col items-center gap-1 transition-all ${
+                  isToday && !claimedToday
+                    ? 'border-[#f97316] bg-[#fff7ed] shadow-sm -translate-y-0.5'
+                    : isDone
+                    ? 'border-[#bbf7d0] bg-[#f0fdf4]'
+                    : 'border-[#eee5f8] bg-[#faf7ff] opacity-80'
+                }`}
               >
-                <span>🔥</span>
-                <span>استلام مكافأة اليوم {currentCycleDay} الآن (+{STREAK_DAYS_CONFIG[currentCycleDay - 1].coins} 🪙)</span>
-              </motion.button>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-black flex items-center justify-center gap-2 text-center">
-                <span>✓</span>
-                <span>
-                  {currentCycleDay === 7
-                    ? `تهانينا! أكملت دورة الـ 7 أيام كاملة! غداً تبدأ الدورة ${currentCycleNumber + 1} بمكافآت جديدة متجددة 👑`
-                    : 'تم استلام مكافأة اليوم بنجاح! عُد غداً لليوم التالي لمواصلة السلسلة.'}
-                </span>
+                <span className="text-[10px] font-extrabold text-[#857b98]">اليوم {d.dayInCycle}</span>
+                <span className="text-xl">{d.dayInCycle === 7 ? '👑' : isDone ? '✅' : '🪙'}</span>
+                <span className="text-[11px] font-black text-[#b45309]">+{d.coins}</span>
+                <span className="text-[9px] font-bold text-[#6d28d9]">+{d.xp} XP</span>
+                {isDone && (
+                  <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-[#15803d]">
+                    <Check size={10} /> تم
+                  </span>
+                )}
+                {isToday && !claimedToday && (
+                  <span className="rounded-full bg-[#f97316] text-white text-[9px] font-extrabold px-1.5 py-0.5">اليوم</span>
+                )}
               </div>
-            )}
+            );
+          })}
+        </div>
+
+        {claimedToday ? (
+          <div className="rounded-2xl bg-[#f0fdf4] border-2 border-[#bbf7d0] px-4 py-3 text-center text-xs sm:text-sm font-extrabold text-[#166534]">
+            ✓ تم استلام مكافأة اليوم. غداً تُحسب المكافأة على السلسلة {streak + 1}: +{streakReward(streak + 1).coins} عملة و+{streakReward(streak + 1).xp} XP.
           </div>
-        </motion.div>
+        ) : (
+          <button type="button" className="btn btn-gold btn-lg w-full" onClick={handleClaim} disabled={loading}>
+            {loading ? <Spinner className="w-5 h-5" /> : `استلم مكافأة اليوم (+${todayReward.coins} عملة و+${todayReward.xp} XP)`}
+          </button>
+        )}
       </div>
-    </AnimatePresence>
+    </Modal>
   );
 };

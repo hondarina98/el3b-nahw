@@ -4,8 +4,9 @@
  */
 
 import React from 'react';
-import { motion } from 'motion/react';
+import { Settings, Volume2, Vibrate, Sparkles, BatteryCharging } from 'lucide-react';
 import { GameSettings } from '../game/types';
+import { Modal, Toggle } from './ui/Primitives';
 import { soundManager } from '../utils/sound';
 
 interface SettingsModalProps {
@@ -15,93 +16,54 @@ interface SettingsModalProps {
   onUpdateSettings: (newSettings: Partial<GameSettings>) => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({
-  isOpen,
-  onClose,
-  settings,
-  onUpdateSettings,
-}) => {
-  if (!isOpen) return null;
-
-  const toggle = (key: keyof GameSettings) => {
-    const newVal = !settings[key];
-    onUpdateSettings({ [key]: newVal });
-    if (key === 'soundEnabled') soundManager.setSoundEnabled(newVal as boolean);
-    if (key === 'hapticsEnabled') soundManager.setHapticsEnabled(newVal as boolean);
-    soundManager.playCardSelect();
-  };
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, settings, onUpdateSettings }) => {
+  const rows: Array<{
+    key: keyof GameSettings;
+    title: string;
+    desc: string;
+    icon: React.ReactNode;
+  }> = [
+    { key: 'soundEnabled', title: 'المؤثرات الصوتية', desc: 'أصوات سحب البطاقات والمطابقة والفوز', icon: <Volume2 size={18} className="text-[#6d28d9]" /> },
+    { key: 'hapticsEnabled', title: 'الاهتزاز اللمسي', desc: 'ردود فعل لمسية على الهواتف المدعومة', icon: <Vibrate size={18} className="text-[#0b8484]" /> },
+    { key: 'reduceMotion', title: 'تقليل الحركة', desc: 'تعطيل حركات البطاقات والمؤثرات الانفجارية', icon: <Sparkles size={18} className="text-[#d9368f]" /> },
+    { key: 'batterySaver', title: 'توفير البطارية', desc: 'تقليل الجسيمات والمؤثرات لتجربة أخف', icon: <BatteryCharging size={18} className="text-[#b45309]" /> },
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="w-full max-w-sm bg-slate-900 border-2 border-slate-700 rounded-3xl shadow-2xl overflow-hidden flex flex-col"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-800 to-slate-900 p-5 text-white flex items-center justify-between border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">⚙️</span>
-            <div>
-              <h3 className="text-lg font-black">إعدادات اللعبة</h3>
-              <p className="text-xs text-slate-400">التحكم في الصوت والاهتزاز اللمسي</p>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="الإعدادات"
+      subtitle="تحكم في الصوت والاهتزاز والحركة. تُحفظ الإعدادات على هذا الجهاز."
+      icon={<Settings size={22} />}
+      size="sm"
+    >
+      <div className="space-y-2.5">
+        {rows.map((row) => (
+          <div key={row.key} className="flex items-center justify-between gap-3 rounded-2xl border border-[#eee5f8] bg-[#faf7ff] p-3.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-white border border-[#e9dff5] flex items-center justify-center shrink-0">{row.icon}</span>
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold text-[#2b1b4f]">{row.title}</div>
+                <div className="text-[11px] font-bold text-[#857b98] leading-snug">{row.desc}</div>
+              </div>
             </div>
+            <Toggle
+              checked={!!settings[row.key]}
+              label={row.title}
+              onChange={(v) => {
+                onUpdateSettings({ [row.key]: v });
+                if (row.key === 'soundEnabled') soundManager.setSoundEnabled(v);
+                if (row.key === 'hapticsEnabled') soundManager.setHapticsEnabled(v);
+                soundManager.playCardSelect();
+              }}
+            />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold transition-all cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Content: ONLY Sound and Haptics */}
-        <div className="p-5 space-y-3.5">
-          {/* Sound */}
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-800/70 border border-slate-700">
-            <div>
-              <span className="font-bold text-white text-sm block">المؤثرات الصوتية</span>
-              <span className="text-xs text-slate-400">أصوات سحب الكروت ورنين المطابقة</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggle('soundEnabled')}
-              className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer ${
-                settings.soundEnabled ? 'bg-purple-600' : 'bg-slate-700'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                  settings.soundEnabled ? 'translate-x-0' : '-translate-x-5'
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* Haptics */}
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-800/70 border border-slate-700">
-            <div>
-              <span className="font-bold text-white text-sm block">الاهتزاز اللمسي (Haptic)</span>
-              <span className="text-xs text-slate-400">ردود فعل حركية عند لمس البطاقات</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggle('hapticsEnabled')}
-              className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer ${
-                settings.hapticsEnabled ? 'bg-purple-600' : 'bg-slate-700'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                  settings.hapticsEnabled ? 'translate-x-0' : '-translate-x-5'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </div>
+        ))}
+        <p className="text-[10px] font-bold text-[#857b98] leading-relaxed text-center pt-1">
+          يحترم التطبيق أيضاً إعداد نظام التشغيل «تقليل الحركة» تلقائياً.
+        </p>
+      </div>
+    </Modal>
   );
 };

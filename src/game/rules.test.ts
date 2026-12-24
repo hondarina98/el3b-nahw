@@ -204,7 +204,7 @@ test('getTodayDailyChallenge returns valid challenge object', () => {
   assert.equal(challenge.completed, false);
 });
 
-test('checkAndPerformDailyReset resets achievements and daily challenge on date change', () => {
+test('checkAndPerformDailyReset renews the daily challenge and preserves achievements', () => {
   const dummyProfile = {
     id: 'test_user',
     name: 'اختبار',
@@ -234,7 +234,11 @@ test('checkAndPerformDailyReset resets achievements and daily challenge on date 
   assert.equal(didReset, true);
   assert.equal(updated.dailyChallenge.completed, false);
   assert.equal(updated.dailyChallenge.currentCount, 0);
-  assert.equal(updated.achievements[0].currentProgress, 0);
-  assert.equal(updated.achievements[0].unlocked, false);
+  // Achievements are long-term goals and must survive the daily reset.
+  assert.equal(updated.achievements[0].currentProgress, 10);
+  assert.equal(updated.achievements[0].unlocked, true);
+  // A second call on the same day is a no-op.
+  const second = checkAndPerformDailyReset(updated);
+  assert.equal(second.didReset, false);
 });
 

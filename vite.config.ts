@@ -18,5 +18,9 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
+    build: {
+      // Firebase Auth is lazy-loaded into its own chunk; the main bundle is ~587 kB.
+      chunkSizeWarningLimit: 700,
+    },
   };
 });

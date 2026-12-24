@@ -4,306 +4,207 @@
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { soundManager } from '../utils/sound';
+import { BookOpen, GraduationCap, Crown, Bomb, CloudFog, Zap, Trophy, PlayCircle, Users } from 'lucide-react';
+import { Modal } from './ui/Primitives';
+import { CATEGORY_META, LEARNING_MODULES } from '../game/data';
+import { GrammarCategory, ShapeCard, WordCard } from '../game/types';
+import { ShapeGlyph, WordCardView, ShapeCardView } from './CardViews';
 
 interface ExplanationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onStartPractice?: (category: GrammarCategory | null) => void;
+  initialTab?: 'types' | 'game' | 'special' | 'features' | 'modes';
+  inline?: boolean;
 }
 
-type TabType = 'basics' | 'bomb' | 'fog' | 'duel' | 'sirdab' | 'bluff';
+const SAMPLE_WORDS: Record<GrammarCategory, WordCard> = {
+  noun: { id: 's_noun', category: 'noun', text: 'المَدْرَسَةُ', subText: '(مدرسة)', explanation: '' },
+  verb: { id: 's_verb', category: 'verb', text: 'يَكْتُبُ', subText: '(كتب)', explanation: '' },
+  particle: { id: 's_particle', category: 'particle', text: 'مِنْ', subText: '(حرف جر)', explanation: '' },
+  nominal_sentence: { id: 's_nominal', category: 'nominal_sentence', text: 'العِلْمُ نُورٌ', subText: '(مبتدأ وخبر)', explanation: '' },
+  verbal_sentence: { id: 's_verbal', category: 'verbal_sentence', text: 'تَقْرَأُ مَرْيَمُ القُرْآنَ', subText: '(فعل وفاعل ومفعول)', explanation: '' },
+};
 
-export const ExplanationModal: React.FC<ExplanationModalProps> = ({ isOpen, onClose }) => {
-  const [activeTab, setActiveTab] = useState<TabType>('basics');
+const SAMPLE_SHAPES: Record<GrammarCategory, ShapeCard> = {
+  noun: { id: 'sh_noun', shape: 'small_triangle', label: 'اسم', color: '#E23D3D' },
+  verb: { id: 'sh_verb', shape: 'small_circle', label: 'فعل', color: '#F5A623' },
+  particle: { id: 'sh_particle', shape: 'square', label: 'حرف', color: '#4F7DE0' },
+  nominal_sentence: { id: 'sh_nominal', shape: 'big_triangle', label: 'جملة اسمية', color: '#C92A2A' },
+  verbal_sentence: { id: 'sh_verbal', shape: 'big_circle', label: 'جملة فعلية', color: '#D97706' },
+};
 
-  if (!isOpen) return null;
+export const ExplanationModal: React.FC<ExplanationModalProps> = ({ isOpen, onClose, onStartPractice, initialTab = 'game', inline = false }) => {
+  const [tab, setTab] = useState<'game' | 'types' | 'special' | 'features' | 'modes'>(initialTab);
 
-  const tabs: { id: TabType; title: string; icon: string }[] = [
-    { id: 'basics', title: 'القواعد الأساسية', icon: '📜' },
-    { id: 'bomb', title: 'القنبلة الموقوتة', icon: '💣' },
-    { id: 'fog', title: 'ضباب الذاكرة', icon: '🌫️' },
-    { id: 'duel', title: 'المبارزة الخاطفة', icon: '⚡' },
-    { id: 'sirdab', title: 'سرداب النحو', icon: '🏰' },
-    { id: 'bluff', title: 'الخدعة واعتراض', icon: '🛡️' },
+  const tabs: Array<{ id: typeof tab; title: string; icon: React.ReactNode }> = [
+    { id: 'game', title: 'قواعد اللعب', icon: <BookOpen size={14} /> },
+    { id: 'types', title: 'الأنواع الخمسة', icon: <GraduationCap size={14} /> },
+    { id: 'special', title: 'الملك والوزير', icon: <Crown size={14} /> },
+    { id: 'features', title: 'الميزات الخاصة', icon: <Zap size={14} /> },
+    { id: 'modes', title: 'الأوضاع والمكافآت', icon: <Trophy size={14} /> },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="w-full max-w-2xl bg-slate-900 border-2 border-purple-500/40 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-800 via-indigo-800 to-purple-900 p-4 sm:p-5 text-white flex items-center justify-between border-b border-purple-500/30">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl sm:text-3xl">📖</span>
-            <div>
-              <h3 className="text-lg sm:text-xl font-black">دليل وشرح لعبة "العب نحو"</h3>
-              <p className="text-xs text-purple-200">تعرف على القواعد الرسمية والميزات الاستثنائية</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold transition-all cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Video Banner */}
-        <div className="bg-slate-950/60 p-3 sm:p-4 border-b border-purple-500/20 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300">
-            <span className="text-red-500 text-lg sm:text-xl">▶️</span>
-            <span>هل تفضل المشاهدة السريعة؟ شاهد الفيديو التوضيحي الرسمي:</span>
-          </div>
-          <a
-            href="https://youtu.be/EJiwinoFO2M"
-            target="_blank"
-            rel="noreferrer"
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-600/30 transition-all cursor-pointer shrink-0"
-          >
-            <span>شاهد الشرح على يوتيوب</span>
-            <span>↗</span>
-          </a>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 p-2 bg-slate-900/90 border-b border-purple-500/20 overflow-x-auto no-scrollbar">
-          {tabs.map((tab) => (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="دليل اللعب ومسار التعلّم"
+      subtitle="كل ما تحتاجه للعب بثقة: القواعد، الأنواع النحوية، البطاقات الخاصة، والأوضاع."
+      icon={<BookOpen size={22} />}
+      size="lg"
+      inline={inline}
+      closable={!inline}
+      closeOnBackdrop={!inline}
+    >
+      <div className="space-y-4">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar p-1.5 bg-[#f5f0fb] rounded-2xl" role="tablist">
+          {tabs.map((t) => (
             <button
-              key={tab.id}
+              key={t.id}
               type="button"
-              onClick={() => {
-                soundManager.playCardSelect();
-                setActiveTab(tab.id);
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
-                  : 'bg-slate-800/80 hover:bg-slate-800 text-slate-300'
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all ${
+                tab === t.id ? 'bg-white text-[#6d28d9] shadow-sm' : 'text-[#6e6483] hover:text-[#2b1b4f]'
               }`}
             >
-              <span>{tab.icon}</span>
-              <span>{tab.title}</span>
+              {t.icon} {t.title}
             </button>
           ))}
         </div>
 
-        {/* Tab Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-slate-200 text-sm leading-relaxed">
-          <AnimatePresence mode="wait">
-            {activeTab === 'basics' && (
-              <motion.div
-                key="basics"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-4"
-              >
-                <div className="bg-purple-950/40 border border-purple-500/30 rounded-2xl p-4">
-                  <h4 className="font-black text-amber-300 text-base mb-2 flex items-center gap-2">
-                    <span>🔺</span>
-                    <span>قواعد المطابقة الهندسية والنحوية:</span>
-                  </h4>
-                  <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
-                    <li className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-md bg-red-500/30 border border-red-500 text-red-400 flex items-center justify-center text-[10px] font-black">▲</span>
-                      <span><strong>المثلث الصغير (أحمر):</strong> يطابق كروت الأسماء (مثل: الكتاب، الشجرة).</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-md bg-red-600/30 border border-red-600 text-red-400 flex items-center justify-center text-xs font-black">▲</span>
-                      <span><strong>المثلث الكبير (أحمر):</strong> يطابق كروت الجملة الاسمية (مثل: العلم نور، مهند لاعب أسطوري).</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-amber-500/30 border border-amber-500 text-amber-400 flex items-center justify-center text-xs font-black">●</span>
-                      <span><strong>الدائرة الصغيرة (صفراء):</strong> تطابق كروت الأفعال (مثل: قرأ، يركض، استمع).</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-amber-600/30 border border-amber-600 text-amber-400 flex items-center justify-center text-sm font-black">●</span>
-                      <span><strong>الدائرة الكبيرة (صفراء):</strong> تطابق كروت الجملة الفعلية (مثل: تقرأ مريم القرآن).</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-md bg-blue-500/30 border border-blue-500 text-blue-400 flex items-center justify-center text-xs font-black">■</span>
-                      <span><strong>المربع (أزرق):</strong> يطابق كروت الحروف وحروف الجر (في، إلى، عن، حتى).</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-base">👑</span>
-                      <span><strong>المَلِك (جوكر +2 نقطة):</strong> يطابق أي كلمة على الأرض فوراً.</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-base">📜</span>
-                      <span><strong>الوَزِير (جوكر +1 نقطة):</strong> يطابق أي كلمة على الأرض.</span>
-                    </li>
-                  </ul>
-                </div>
+        {tab === 'game' && (
+          <div className="space-y-3">
+            <div className="rounded-3xl border-2 border-[#ddd6fe] bg-[#faf7ff] p-4 space-y-2.5">
+              <h3 className="font-display text-lg font-extrabold text-[#2b1b4f]">كيف تلعب؟</h3>
+              <ol className="space-y-2 text-xs sm:text-sm font-semibold text-[#4b3f68] leading-relaxed list-decimal pr-5">
+                <li>تظهر <strong>8 بطاقات كلمات وجمل</strong> على الأرض، و4 بطاقات أشكال في يدك.</li>
+                <li>اختر بطاقة شكل من يدك ثم انقر الكلمة التي يطابق شكلها نوعها النحوي.</li>
+                <li>المطابقة الصحيحة تمنحك <strong>+1 نقطة</strong> (والبطاقات الخاصة أكثر)، وتبقى الخانة فارغة.</li>
+                <li>إذا أفرغت الأرض كلها تنزل دفعة جديدة من 8 بطاقات من بنك الكلمات.</li>
+                <li>لا يمكنك السحب من بنك الأشكال إذا كانت لديك بطاقة مطابقة على الأرض (استثناء: يمكنك الاحتفاظ بالملك والسحب بدلاً من لعبه).</li>
+                <li>عند إفراغ يدك تسحب 4 بطاقات جديدة، وإذا نفد بنك الأشكال وأنهيت بطاقاتك أولاً تفوز فوراً. وإذا نفدت الأرض وبنك الكلمات تُقارن النقاط.</li>
+              </ol>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {onStartPractice && (
+                <button type="button" className="btn btn-primary" onClick={() => onStartPractice(null)}>
+                  <PlayCircle size={18} /> ابدأ التدريب الموجّه (بلا طاقة)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
-                <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4">
-                  <h4 className="font-black text-cyan-300 text-base mb-2">قانون إفراغ الأرض ونهاية الجولة:</h4>
-                  <p className="text-xs sm:text-sm text-slate-300">
-                    كروت الأرض الثمانية <strong>لا تُستبدل كارت بكارت</strong> فور مطابقتها! بل تبقى خانة الكارت المطابق فارغة حتى تُفرغ جميع كروت الأرض أو لا يتبقى تطابق صالح، وحينها فقط تنزل دفعة جديدة مكونة من 8 كروت من بنك الكلمات دفعة واحدة.
-                  </p>
-                  <p className="text-xs sm:text-sm text-amber-300 font-bold mt-2">
-                    تنتهي الجولة فور نفاد "بنك الأشكال" وقيام أحد اللاعبين بإنهاء كروته، ويُحسب الفائز بناءً على النقاط الكلية والكروت المجمعة.
-                  </p>
-                </div>
-              </motion.div>
-            )}
-
-            {activeTab === 'bomb' && (
-              <motion.div
-                key="bomb"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="bg-red-950/30 border border-red-500/40 rounded-2xl p-4 sm:p-5 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl sm:text-4xl">💣</span>
-                  <div>
-                    <h4 className="font-black text-red-400 text-lg">القنبلة النحوية الموقوتة</h4>
-                    <span className="text-xs text-red-200">السرعة القصوى أو الانفجار!</span>
+        {tab === 'types' && (
+          <div className="space-y-3">
+            {LEARNING_MODULES.map((m) => (
+              <div key={m.id} className="rounded-3xl border-2 border-[#eee5f8] bg-white p-3.5 sm:p-4">
+                <div className="flex flex-col sm:flex-row gap-3.5 sm:items-center">
+                  <div className="flex items-center gap-2.5 sm:w-[220px] shrink-0">
+                    <div className="w-[62px] shrink-0">
+                      <ShapeCardView card={SAMPLE_SHAPES[m.id]} size="auto" disabled />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-base font-extrabold text-[#2b1b4f]">{m.label}</div>
+                      <div className="text-[11px] font-bold text-[#857b98]">{m.shapeLabel}</div>
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <p className="text-xs sm:text-[13px] font-semibold text-[#4b3f68] leading-relaxed">{m.rule}</p>
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-[78px] shrink-0">
+                        <WordCardView card={SAMPLE_WORDS[m.id]} size="auto" disabled />
+                      </div>
+                      <div className="text-[11px] font-bold text-[#6e6483] leading-relaxed space-y-1">
+                        <div><span className="text-[#6d28d9]">أمثلة:</span> {m.examples.join(' • ')}</div>
+                        <div className="rounded-xl bg-[#f5f0ff] border border-[#e2d7f0] px-2.5 py-1.5 text-[#4c1d95]">💡 {m.tip}</div>
+                      </div>
+                    </div>
+                    {onStartPractice && (
+                      <button type="button" className="btn btn-soft btn-sm" onClick={() => onStartPractice(m.id)}>
+                        <PlayCircle size={15} /> تدرّب على {m.label}
+                      </button>
+                    )}
                   </div>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  تظهر القنبلة النحوية كبطاقة مشتعلة بفتيل تنازلي مدته <strong>10 ثوانٍ</strong> فقط!
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                  <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-3">
-                    <span className="text-emerald-300 font-black block mb-1">🎯 المطابقة السريعة:</span>
-                    <span>إذا طابقتها بنجاح قبل انتهاء الوقت، تفوز بـ <strong>3 أضعاف النقاط (+3)</strong>!</span>
-                  </div>
-                  <div className="bg-amber-950/50 border border-amber-500/40 rounded-xl p-3">
-                    <span className="text-amber-300 font-black block mb-1">🔄 التمرير للخصم:</span>
-                    <span>يمكنك تمرير القنبلة للخصم بضغطة زر، لكن الوقت ينخفض ليصبح <strong>5 ثوانٍ فقط</strong> في وجهه!</span>
-                  </div>
-                </div>
-                <div className="bg-red-900/40 border border-red-600/50 rounded-xl p-3 text-red-200 text-xs">
-                  ⚠️ <strong>عقوبة الانفجار:</strong> إذا انتهى الوقت والقنبلة في يد أي لاعب دون حل، تنفجر مسببة خصم <strong>نقطتين (-2)</strong> من رصيده!
-                </div>
-              </motion.div>
-            )}
+              </div>
+            ))}
+          </div>
+        )}
 
-            {activeTab === 'fog' && (
-              <motion.div
-                key="fog"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="bg-indigo-950/30 border border-indigo-500/40 rounded-2xl p-4 sm:p-5 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl sm:text-4xl">🌫️</span>
-                  <div>
-                    <h4 className="font-black text-indigo-300 text-lg">ضباب الذاكرة المخفي</h4>
-                    <span className="text-xs text-indigo-200">اختبار الذاكرة النحوية الفولاذية</span>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  في هذا الطور، يتم توزيع كروت الأرض وتظل مكشوفة للجميع لمدة <strong>5 ثوانٍ</strong> فقط لحفظ مواقع الأسماء والأفعال والحروف.
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  بعدها تنقلب جميع الكروت على وجهها وتصبح مخفية بالكامل. يجب عليك استدعاء الذاكرة لاختيار موقع الكلمة التي تطابق كارتك!
-                </p>
-                <div className="bg-purple-900/40 border border-purple-500/40 rounded-xl p-3 text-purple-200 text-xs">
-                  👁️ <strong>عقوبة الخطأ:</strong> عند النقر على كارت غير متطابق، ينكشف الكارت لمدة <strong>ثانيتين</strong> فقط ليراه الخصم، وتخسر دورك فوراً!
-                </div>
-              </motion.div>
-            )}
+        {tab === 'special' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-3xl border-2 border-[#fde68a] bg-[#fffbeb] p-4 space-y-3">
+              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#78350f]"><Crown size={20} /> المَلِك</div>
+              <ul className="text-xs sm:text-sm font-semibold text-[#78350f] leading-relaxed space-y-1.5 list-disc pr-4">
+                <li>بطاقة واحدة فقط في بنك الأشكال لكل مباراة.</li>
+                <li>لها استخدامان: بعد الاستخدام الأول تبقى في يدك مع استخدام أخير.</li>
+                <li>تطابق أي كلمة أو جملة وتمنح <strong>+2 نقطة</strong> في كل استخدام (ومعها نقطة الكلمة = 3).</li>
+                <li>يمكنك الاحتفاظ بها والسحب من البنك إذا لم يكن لديك شكل عادي مطابق.</li>
+              </ul>
+            </div>
+            <div className="rounded-3xl border-2 border-[#ddd6fe] bg-[#f5f3ff] p-4 space-y-3">
+              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#4c1d95]"><span className="text-xl">📜</span> الوَزِير</div>
+              <ul className="text-xs sm:text-sm font-semibold text-[#4c1d95] leading-relaxed space-y-1.5 list-disc pr-4">
+                <li>بطاقتان في بنك الأشكال لكل مباراة.</li>
+                <li>تطابق أي كلمة أو جملة وتمنح <strong>+2 نقطة</strong> إضافية.</li>
+                <li>تُحسب النقاط على الخادم، وأي إعادة إرسال لنفس الحركة لا تكرر النقاط.</li>
+              </ul>
+            </div>
+            <div className="sm:col-span-2 rounded-2xl border border-[#eee5f8] bg-[#faf7ff] p-3 text-[11px] font-bold text-[#6e6483] leading-relaxed">
+              ملاحظة: في «وضع الخبراء» تُستبعد بطاقتا الملك والوزير من البنك، وتُطابق الأنواع الخمسة فقط.
+            </div>
+          </div>
+        )}
 
-            {activeTab === 'duel' && (
-              <motion.div
-                key="duel"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl sm:text-4xl">⚡</span>
-                  <div>
-                    <h4 className="font-black text-amber-300 text-lg">المبارزة الخاطفة (Sudden Death Duel)</h4>
-                    <span className="text-xs text-amber-200">السرعة والحسم في أجزاء من الثانية</span>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  تظهر فجأة بطاقة تحدٍّ عملاقة في منتصف الميدان! وتدق طبول المبارزة الخاطفة بين اللاعبين.
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  كلا اللاعبين يتسابقان لمطابقة نوع الكلمة أو الجملة بأسرع ما يمكن.
-                </p>
-                <div className="bg-yellow-950/50 border border-yellow-500/50 rounded-xl p-3 text-yellow-200 text-xs">
-                  🏆 <strong>مكافأة الفوز بالمبارزة:</strong> اللاعب الأسرع في المطابقة الصحيحة <strong>يسرق كارتين كاملين</strong> من يد الخصم أو رصيده!
-                </div>
-              </motion.div>
-            )}
+        {tab === 'features' && (
+          <div className="space-y-3">
+            {[
+              { icon: <Bomb size={20} className="text-[#dc2626]" />, title: 'القنبلة الموقوتة', color: 'border-[#fecaca] bg-[#fef2f2]', desc: 'بعد كل 3 مطابقات في الجولة تظهر قنبلة مدتها 10 ثوانٍ بيد الخصم. صاحب القنبلة يستطيع تمريرها للخصم (5 ثوانٍ فقط). إذا انفجرت يخسر حاملها نقطتين (-2).' },
+              { icon: <CloudFog size={20} className="text-[#6d28d9]" />, title: 'ضباب الذاكرة', color: 'border-[#ddd6fe] bg-[#f5f3ff]', desc: 'في بداية الجولة تنكشف الكروت 5 ثوانٍ لحفظ مواقعها ثم تنقلب على ظهرها. اختر الشكل ثم انقر مكان الكلمة من الذاكرة؛ الخطأ يكشف الكارت لثانيتين ويفقدك الدور.' },
+              { icon: <Zap size={20} className="text-[#d97706]" />, title: 'المبارزة الخاطفة', color: 'border-[#fde68a] bg-[#fffbeb]', desc: 'بعد مطابقتين في الجولة تبدأ مبارزة: حدّد نوع الكلمة المعروضة. الإجابة الصحيحة +2 نقطة لك و-2 للخصم، والخطأ بالعكس. البوت يجيب وفق مستوى صعوبته دون غش.' },
+            ].map((f) => (
+              <div key={f.title} className={`rounded-3xl border-2 p-4 ${f.color}`}>
+                <div className="flex items-center gap-2 font-extrabold text-[#2b1b4f] text-sm sm:text-base">{f.icon} {f.title}</div>
+                <p className="text-xs sm:text-sm font-semibold text-[#4b3f68] leading-relaxed mt-2">{f.desc}</p>
+              </div>
+            ))}
+            <p className="text-[11px] font-bold text-[#857b98] text-center">عند اختيار أكثر من ميزة، تتناوب الميزات جولةً بعد جولة.</p>
+          </div>
+        )}
 
-            {activeTab === 'sirdab' && (
-              <motion.div
-                key="sirdab"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl sm:text-4xl">🏰</span>
-                  <div>
-                    <h4 className="font-black text-emerald-300 text-lg">سرداب النحو</h4>
-                    <span className="text-xs text-emerald-200">رحلة الأبطال نحو القمة</span>
-                  </div>
+        {tab === 'modes' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {[
+                { t: 'تدريب موجّه', d: 'بلا طاقة ولا مهلة، مع تلميحات، ويمكن التركيز على نوع نحوي واحد.' },
+                { t: 'ضد البوت', d: 'أربعة مستويات: سهل، متوسط، صعب، أسطوري. اختر حجم البطاقات والميزات الخاصة.' },
+                { t: 'مباراة خاطفة', d: '15 ثانية للدور و20 بطاقة كلمة — سرعة وتركيز.' },
+                { t: 'وضع الخبراء', d: 'بدون الملك والوزير؛ تحدي مطابقة الأنواع الخالص.' },
+                { t: 'أونلاين', d: 'ضد لاعب حقيقي: غرف خاصة برمز أو بحث تلقائي. يُفتح عند المستوى 7 ويتحقق الخادم من ذلك.' },
+              ].map((m) => (
+                <div key={m.t} className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5">
+                  <div className="text-sm font-extrabold text-[#2b1b4f]">{m.t}</div>
+                  <div className="text-[11px] font-bold text-[#6e6483] leading-relaxed mt-1">{m.d}</div>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  سرداب النحو هو المسار التنافسي الذي يختبر مدى إتقانك لكافة القواعد والأنماط المعقدة. في هذا الطور، تواجه تحديات متتالية متصاعدة الصعوبة.
-                </p>
-                <ul className="list-disc list-inside space-y-1.5 text-xs text-slate-300">
-                  <li>مستويات متدرجة من سهل إلى أسطوري.</li>
-                  <li>مكافآت نقاط خبرة (XP) مضاعفة وأوسمة خاصة بملفك الشخصي.</li>
-                  <li>فتح إطارات أسطورية نادرة لرمزك التعبيري.</li>
-                </ul>
-              </motion.div>
-            )}
-
-            {activeTab === 'bluff' && (
-              <motion.div
-                key="bluff"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="bg-blue-950/30 border border-blue-500/40 rounded-2xl p-4 sm:p-5 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl sm:text-4xl">🛡️</span>
-                  <div>
-                    <h4 className="font-black text-blue-300 text-lg">نظام الخدعة والاعتراض</h4>
-                    <span className="text-xs text-blue-200">التعلم من الهفوات والتحقق الإعرابي</span>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  في النسخة الرسمية، يمكنك الاعتراض على حركة الخصم إذا ارتكب خطأً نحويّاً. وفي نسختنا الرقمية المتطورة، يقوم الحكم الذكي بفحص كل خطأ وتسجيله في <strong>سجل التعلم من الأخطاء</strong>.
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300">
-                  بعد نهاية كل جولة، يمكنك الضغط على زر <strong>"راجع أخطاءك النحوية"</strong> لترى الإعراب التفصيلي لكل كلمة وسبب الخطأ حتى لا تقع فيه مجدداً!
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 bg-slate-950/80 border-t border-purple-500/20 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs transition-all cursor-pointer shadow-lg shadow-purple-600/30"
-          >
-            فهمت القواعد! هيا لنلعب 🎮
-          </button>
-        </div>
-      </motion.div>
-    </div>
+              ))}
+            </div>
+            <div className="rounded-3xl border-2 border-[#bbf7d0] bg-[#f0fdf4] p-4 text-xs sm:text-sm font-semibold text-[#166534] leading-relaxed space-y-1.5">
+              <div className="font-extrabold flex items-center gap-1.5"><Trophy size={16} /> المستويات والمكافآت</div>
+              <p>• كل مطابقة صحيحة تمنح XP، ومكافأة نهاية المباراة تعتمد على النتيجة والفوز (200 XP للفوز، 80 للخسارة، +15 لكل نقطة، +15 لكل مطابقة).</p>
+              <p>• سلسلة الدخول اليومية: العملات = السلسلة × 50 + 400 إن كانت من مضاعفات 7، والخبرة = السلسلة × 30 + 50.</p>
+              <p>• الطاقة: 5 نقاط، كل مباراة (غير التدريب) تستهلك نقطة، وتتجدد نقطة كل 15 دقيقة.</p>
+              <p>• التحدي اليومي يمنح XP وإطار أفاتار، ومسار الموسم يمنح مكافآت لكل مرحلة تُستلم مرة واحدة.</p>
+            </div>
+            <div className="rounded-2xl border border-[#ddd6fe] bg-[#f5f0ff] p-3 text-[11px] font-bold text-[#4c1d95] leading-relaxed flex items-start gap-2">
+              <Users size={15} className="shrink-0 mt-0.5" /> لا توجد دردشة حرة أو مشاركة موقع. تظهر أسماء العرض فقط في لوحة الصدارة، ولا يُعرض بريد أي لاعب للآخرين.
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 };
