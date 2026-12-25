@@ -345,8 +345,8 @@ const SHAPE_CARDS_DEFINITIONS = [
   { shape: "small_circle", label: "فعل", color: "#F5A623", shortLabel: "فعل", desc: "مطابقة الأفعال" },
   { shape: "big_circle", label: "جملة فعلية", color: "#D97706", shortLabel: "جملة فعلية", desc: "مطابقة الجمل الفعلية" },
   { shape: "square", label: "حرف", color: "#4F7DE0", shortLabel: "حرف", desc: "مطابقة الحروف وحروف الجر" },
-  { shape: "king", label: "المَلِك", color: "#EAB308", shortLabel: "الملك", bonusPoints: 2, usesLeft: 2, desc: "يطابق أي كارت وله نقطتان ويمكن اللعب به مرتين" },
-  { shape: "wazir", label: "الوَزِير", color: "#8B5CF6", shortLabel: "الوزير", bonusPoints: 2, desc: "يطابق أي كارت وله نقطتان" }
+  { shape: "king", label: "جوكر ذهبي", color: "#EAB308", shortLabel: "الجوكر الذهبي", bonusPoints: 2, usesLeft: 1, desc: "جوكر ذهبي: يطابق أي كارت مرة واحدة، ويُحسب بكلمتين (+2) ضمن كروت الكلمات في نهاية المباراة" },
+  { shape: "wazir", label: "جوكر فضي", color: "#94A3B8", shortLabel: "الجوكر الفضي", bonusPoints: 1, usesLeft: 1, desc: "جوكر فضي: يطابق أي كارت مرة واحدة، ويُحسب بكلمة واحدة (+1) ضمن كروت الكلمات في نهاية المباراة" }
 ];
 const CARTOON_AVATARS = [
   { id: "avatar_hero", name: "\u0627\u0644\u0628\u0637\u0644 \u0627\u0644\u0646\u062D\u0648\u064A", emoji: "\u{1F981}", color: "#8B5CF6" },
@@ -389,14 +389,14 @@ const INITIAL_ACHIEVEMENTS = [
   },
   {
     id: "double_king",
-    title: "\u0639\u0631\u0634 \u0627\u0644\u0645\u0644\u0648\u0643",
-    description: "\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0644\u0643 \u0645\u0631\u062A\u064A\u0646 \u0641\u064A \u0646\u0641\u0633 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629",
+    title: "عرش الجوكر",
+    description: "استخدام الجوكر الذهبي وجوكر فضي معاً في المباراة نفسها",
     icon: "\u{1F451}",
     target: 2,
     currentProgress: 0,
     unlocked: false,
     xpReward: 250,
-    badge: "\u0625\u0643\u0644\u064A\u0644 \u0627\u0644\u0645\u0644\u0648\u0643"
+    badge: "ثنائي الجوكر"
   },
   {
     id: "noun_master",
@@ -499,6 +499,113 @@ const DAILY_CHALLENGES_POOL = [
     frameReward: "\u0625\u0637\u0627\u0631 \u0623\u0633\u0637\u0648\u0631\u0629 \u0627\u0644\u0646\u062D\u0648"
   }
 ];
+// ---------------------------------------------------------------------------
+// Official printed word/sentence cards (from design files/مونتاج كروت ألعب نحو.pdf)
+// Added with the same answer keys as in the printed deck; explanations are derived
+// from the category rule so teachers/students see the reason for each class.
+// ---------------------------------------------------------------------------
+const OFFICIAL_EXTRA_WORDS = [
+  // nominal sentences
+  ['nominal_sentence', 'أنا مسلم'],
+  ['nominal_sentence', 'المسلمون أبطال'],
+  ['nominal_sentence', 'الكتاب خير صديق'],
+  ['nominal_sentence', 'الصدق نجاة'],
+  ['nominal_sentence', 'الرياضة مفيدة'],
+  ['nominal_sentence', 'معتصم طبيب بارع'],
+  ['nominal_sentence', 'عمتي طبيبة ماهرة'],
+  ['nominal_sentence', 'صوتها رائع'],
+  ['nominal_sentence', 'سعاد جميلة الخلق'],
+  ['nominal_sentence', 'جمانة تحب أبيها'],
+  // verbal sentences
+  ['verbal_sentence', 'يقود عمر الطائرة'],
+  ['verbal_sentence', 'يذهب المعلمون إلى المدرسة'],
+  ['verbal_sentence', 'قبض الشرطي على اللص'],
+  ['verbal_sentence', 'ينزل المطر من السماء'],
+  // nouns (includes adjectives/adverbs classified as اسم in the school curriculum)
+  ['noun', 'الطفل', '(طفل)'],
+  ['noun', 'الطلاب', '(الطلاب)'],
+  ['noun', 'السفينة', '(سفينة)'],
+  ['noun', 'الدرس'],
+  ['noun', 'التلميذ'],
+  ['noun', 'البيت'],
+  ['noun', 'البنت'],
+  ['noun', 'المهندسون'],
+  ['noun', 'المزارعون', '(المزارعات)'],
+  ['noun', 'الكرة', '(كرة)'],
+  ['noun', 'بين'],
+  ['noun', 'القطة', '(قطة)'],
+  ['noun', 'العلماء'],
+  ['noun', 'العصافير'],
+  ['noun', 'الطائرة', '(طائرة)'],
+  ['noun', 'الطالب', '(الطالبة)'],
+  ['noun', 'رائعة'],
+  ['noun', 'جميلة'],
+  ['noun', 'جمانة', '(فاطمة / ليلى)'],
+  ['noun', 'تحت'],
+  ['noun', 'أمام'],
+  ['noun', 'الولد'],
+  ['noun', 'طويلة'],
+  ['noun', 'واسعة'],
+  ['noun', 'مكة', '(المدينة)'],
+  ['noun', 'محمد'],
+  ['noun', 'مثمرة'],
+  ['noun', 'فوق'],
+  ['noun', 'مجتهد', '(مجتهدة)'],
+  ['noun', 'الأزهار'],
+  ['noun', 'أعلى'],
+  ['noun', 'أسفل'],
+  // verbs
+  ['verb', 'ركب', '(يركب)'],
+  ['verb', 'تنمو', '(ينمو)'],
+  ['verb', 'تغرد', '(يغرد)'],
+  ['verb', 'تطير', '(يطير)'],
+  ['verb', 'أحب', '(يحب)'],
+  ['verb', 'أكل', '(يأكل)'],
+  ['verb', 'يصلي', '(صلى)'],
+  ['verb', 'يضطادون'],
+  ['verb', 'ذاكر', '(يذاكر)'],
+  ['verb', 'جلس', '(يجلس)'],
+  ['verb', 'فاز', '(فازت)'],
+  ['verb', 'يصوم', '(صام)'],
+  ['verb', 'ينشرون'],
+  ['verb', 'ينجح', '(نجح)'],
+  ['verb', 'يعقلون'],
+  ['verb', 'درس', '(يدرس / تدرس)'],
+  // particles
+  ['particle', 'أو'],
+  ['particle', 'فَـ (الفاء)'],
+];
+
+{
+  const norm = (t) =>
+    String(t || '')
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const categoryRule = {
+    noun: 'اسم؛ لأنه يدل على معنى في نفسه ويقبل علامات الاسم مثل (الـ) التعريف أو التنوين أو النداء (وقد يشمل الصفة أو الظرف في التصنيف المدرسي).',
+    verb: 'فعل؛ لأنه يدل على حدث مقترن بزمن، ويقبل علامات الفعل مثل (قد) والسين وسوف وتاء التأنيث الساكنة.',
+    particle: 'حرف؛ لأنه لا يظهر معناه كاملاً إلا مع غيره ولا يقبل علامات الاسم ولا علامات الفعل.',
+    nominal_sentence: 'جملة اسمية؛ لأنها تبدأ باسم (مبتدأ) ويكتمل معناها بخبر مرفوع.',
+    verbal_sentence: 'جملة فعلية؛ لأنها تبدأ بفعل ثم فاعل وقد يأتي بعده مفعول به أو متعلقات.',
+  };
+  const existing = new Set(WORD_BANK_MASTER.map((w) => norm(w.text)));
+  for (const [category, text, subText] of OFFICIAL_EXTRA_WORDS) {
+    const key = norm(text);
+    if (existing.has(key)) continue;
+    existing.add(key);
+    WORD_BANK_MASTER.push({
+      category,
+      text,
+      ...(subText ? { subText } : {}),
+      explanation: categoryRule[category],
+    });
+  }
+}
+
 const CATEGORY_META = [
   {
     id: "noun",
@@ -575,7 +682,8 @@ const SHOP_ITEMS = [
   // Coin-priced items (bought through /api/shop/buy-with-coins)
   { id: "energy_refill_coins", title: "شحن الطاقة (عملات)", description: "إعادة الطاقة كاملة مقابل 200 عملة", category: "energy", icon: "⚡", coinPrice: 200, grants: { energy: 5 }, active: true, coinOnly: true },
   { id: "skin_phoenix", title: "خلفية الفينيق الناري", description: "تصميم ظهر كروت حصري", category: "skins", icon: "🔥", coinPrice: 900, grants: { skin: "skin_phoenix" }, active: true, coinOnly: true },
-  { id: "skin_cosmic", title: "خلفية كروت المجرة", description: "تصميم ظهر كروت حصري", category: "skins", icon: "🌌", coinPrice: 700, grants: { skin: "skin_cosmic" }, active: true, coinOnly: true },
+  { id: "skin_modern", title: "ظهر كروت عصري", description: "الظهر التركوازي الرسمي للكروت — فعّله من الإعدادات", category: "skins", icon: "🌊", coinPrice: 500, grants: { skin: "skin_modern" }, active: true, coinOnly: true },
+  { id: "skin_cosmic", title: "خلفية كروت المجرة", description: "تصميم ظهر كروت حصري — فعّله من الإعدادات", category: "skins", icon: "🌌", coinPrice: 700, grants: { skin: "skin_cosmic" }, active: true, coinOnly: true },
   { id: "frame_gold", title: "إطار التاج الذهبي", description: "إطار أفاتار ذهبي فاخر", category: "frames", icon: "🖼️", coinPrice: 500, grants: { frame: "إطار التاج الذهبي" }, active: true, coinOnly: true },
   { id: "frame_emerald", title: "إطار الزمرد الملكي", description: "إطار أفاتار زمردي", category: "frames", icon: "💚", coinPrice: 450, grants: { frame: "إطار الزمرد الملكي" }, active: true, coinOnly: true }
 ];

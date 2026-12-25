@@ -2,7 +2,9 @@ import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Loader2 } from 'lucide-react';
 
-export const LOGO_SRC = '/assets/aistudio/watermarked_img_4979133552464234693-Photoroom_a99be156.png';
+// Optimised 256px copy of the official transparent logo (original 1024px PNG is kept untouched).
+export const LOGO_SRC = '/assets/brand/logo-256.png';
+export const LOGO_SMALL_SRC = '/assets/brand/logo-96.png';
 
 export const BrandLogo: React.FC<{ className?: string; alt?: string }> = ({ className = 'h-12 w-auto', alt = 'شعار العب نحو' }) => (
   <motion.img
@@ -218,7 +220,7 @@ export const Tabs: React.FC<{
         role="tab"
         aria-selected={active === t.id}
         onClick={() => onChange(t.id)}
-        className={`flex-1 min-w-fit whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-[13px] font-extrabold transition-all flex items-center justify-center gap-1.5 ${
+        className={`flex-1 min-w-fit whitespace-nowrap rounded-xl px-2 sm:px-3.5 py-2 text-[11px] sm:text-[13px] font-extrabold transition-all flex items-center justify-center gap-1 sm:gap-1.5 ${
           active === t.id ? 'bg-white text-[#6d28d9] shadow-sm' : 'text-[#6e6483] hover:text-[#2b1b4f]'
         }`}
       >

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Profiler } from 'react';
 import {
   UserProfile,
   GameSettings,
@@ -17,11 +17,13 @@ import {
   MatchRewardSummary,
   MatchSnapshot,
   GrammarCategory,
+  GameSettingsCardTheme,
 } from './game/types';
 import { GameBoard } from './components/GameBoard';
 import { HomeScreen } from './components/HomeScreen';
 import { BottomNav, MainTab } from './components/BottomNav';
 import { CardsScreen } from './components/CardsScreen';
+import { CardThemeContext } from './components/CardViews';
 import { ProfileModal } from './components/ProfileModal';
 import { DailyChallengeModal } from './components/DailyChallengeModal';
 import { DailyStreakModal } from './components/DailyStreakModal';
@@ -51,6 +53,26 @@ import { apiRequest, ApiError } from './api/client';
 import { Zap } from 'lucide-react';
 
 const STORAGE_KEY_SETTINGS = 'al3ab_nahw_settings_v4';
+
+/**
+ * Lightweight React Profiler hook for the game screen. It records real commits
+ * (id, phase, actualDuration, baseDuration, timestamp) on window.__EL3AB_PROFILE__
+ * so performance checks (and Playwright tests) can report measured numbers.
+ */
+function onGameProfilerRender(
+  id: string,
+  phase: 'mount' | 'update' | 'nested-update',
+  actualDuration: number,
+  baseDuration: number
+) {
+  if (typeof window === 'undefined') return;
+  const w = window as any;
+  if (!w.__EL3AB_PROFILE__) w.__EL3AB_PROFILE__ = { commits: [] as any[], totalActual: 0 };
+  const store = w.__EL3AB_PROFILE__;
+  store.commits.push({ id, phase, actualDuration, baseDuration, at: performance.now() });
+  store.totalActual += actualDuration;
+  if (store.commits.length > 500) store.commits.splice(0, store.commits.length - 500);
+}
 
 const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
@@ -163,8 +185,41 @@ export default function App() {
     soundManager.setHapticsEnabled(settings.hapticsEnabled);
     const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const reduce = !!(settings.reduceMotion || prefersReduced);
-    if (typeof document !== 'undefined') document.documentElement.dataset.reduceMotion = reduce ? 'true' : 'false';
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.reduceMotion = reduce ? 'true' : 'false';
+      document.documentElement.dataset.darkMode = settings.darkMode ? 'true' : 'false';
+      document.documentElement.dataset.colorBlindMode = settings.colorBlindMode ? 'true' : 'false';
+      document.documentElement.dataset.cardTheme = settings.cardTheme || 'classic';
+    }
   }, [settings]);
+
+  // Restore the active card skin from the account (server is the source of truth).
+  useEffect(() => {
+    if (!profile) return;
+    const skinToTheme: Record<string, GameSettingsCardTheme> = {
+      skin_classic: 'classic',
+      skin_modern: 'modern',
+      skin_cosmic: 'cosmic',
+    };
+    const themeToSkin: Record<GameSettingsCardTheme, string> = {
+      classic: 'skin_classic',
+      modern: 'skin_modern',
+      cosmic: 'skin_cosmic',
+    };
+    const mapped = skinToTheme[profile.selectedCardBack || 'skin_classic'] || 'classic';
+    const owns = profile.isAdmin || mapped === 'classic' || (profile.unlockedSkins || []).includes(themeToSkin[mapped]);
+    if (!owns) return;
+    setSettings((prev) => {
+      if (prev.cardTheme === mapped) return prev;
+      const next = { ...prev, cardTheme: mapped };
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, [profile?.id, profile?.selectedCardBack, profile?.unlockedSkins, profile?.isAdmin]);
 
   const handleUpdateSettings = (newSettings: Partial<GameSettings>) => {
     setSettings((prev) => {
@@ -399,10 +454,12 @@ export default function App() {
   }
 
   return (
+    <CardThemeContext.Provider value={settings.cardTheme}>
     <div dir="rtl" className="min-h-[100dvh] w-full">
       {/* PLAYING */}
       {gameState === 'playing' && activeMatch && (
-        <GameBoard
+        <Profiler id="GameBoard" onRender={onGameProfilerRender}>
+          <GameBoard
           key={activeMatch.key}
           mode={activeMatch.mode}
           userProfile={profile}
@@ -428,6 +485,7 @@ export default function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onProfileUpdated={handleUserUpdated}
         />
+        </Profiler>
       )}
 
       {/* MAIN TABS */}
@@ -535,6 +593,12 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
+        userProfile={profile}
+        onUserUpdated={handleUserUpdated}
+        onOpenShop={() => {
+          setIsSettingsOpen(false);
+          goToTab('shop');
+        }}
       />
 
       <SeasonPassModal
@@ -637,5 +701,6 @@ export default function App() {
         />
       )}
     </div>
+    </CardThemeContext.Provider>
   );
 }

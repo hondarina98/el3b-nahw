@@ -13,6 +13,7 @@ import { apiRequest, ApiError } from '../api/client';
 import { Modal, Alert, ProgressBar, Spinner, Tabs, EmptyState } from './ui/Primitives';
 import { soundManager } from '../utils/sound';
 import { formatArabicNumber } from '../game/helpers';
+import { CharacterAvatar } from './CharacterAvatar';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -173,8 +174,24 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, pro
           <div className="space-y-4">
             <div className="rounded-3xl border-2 border-[#eee5f8] bg-[#faf7ff] p-4 flex flex-col sm:flex-row items-center gap-4">
               <div className="relative shrink-0">
-                <div className="w-24 h-24 rounded-[28px] bg-white border-4 border-[#c4b5fd] flex items-center justify-center text-5xl overflow-hidden shadow-sm">
-                  {profile.customAvatarUrl ? <img src={profile.customAvatarUrl} alt="الصورة الشخصية" className="w-full h-full object-cover" /> : <span>{profile.avatar}</span>}
+                <div
+                  className={`w-24 h-24 rounded-[28px] bg-white flex items-center justify-center text-5xl overflow-hidden shadow-sm border-4 ${
+                    profile.avatarFrame === 'الإطار الذهبي'
+                      ? 'border-[#f5b324] ring-4 ring-[#fde68a]'
+                      : profile.avatarFrame === 'إطار النخبة'
+                      ? 'border-[#0ea5a5] ring-4 ring-[#99f6e4]'
+                      : profile.avatarFrame === 'إطار الأسطورة'
+                      ? 'border-[#d9368f] ring-4 ring-[#fbcfe8]'
+                      : 'border-[#c4b5fd]'
+                  }`}
+                >
+                  <CharacterAvatar
+                    avatar={profile.avatar}
+                    customAvatarUrl={profile.customAvatarUrl}
+                    name={profile.name || profile.username}
+                    className="w-full h-full text-5xl"
+                    imgClassName="w-[92%] h-[92%] object-contain"
+                  />
                 </div>
                 <span className="absolute -bottom-2 -left-2 rounded-full bg-[#6d28d9] text-white text-[10px] font-extrabold px-2 py-0.5 shadow">{profile.avatarFrame || 'إطار الأبطال'}</span>
               </div>

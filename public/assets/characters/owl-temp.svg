@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="owlTitle owlDesc">
+  <title id="owlTitle">البومة الحكيمة — شخصية العب نحو (رسم مؤقت)</title>
+  <desc id="owlDesc">بومة كرتونية أصلية بألوان البنفسجي والسماوي والذهبي تمسك بطاقة شكل، رسم مؤقت لحين توفير الشخصية الرسمية.</desc>
+  <defs>
+    <linearGradient id="owlBodyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#5b21b6"/>
+    </linearGradient>
+    <linearGradient id="owlBellyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="owlBeakGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- soft shadow -->
+  <ellipse cx="120" cy="219" rx="62" ry="9" fill="#2b1b4f" opacity="0.14"/>
+  <!-- branch / perch -->
+  <path d="M42 213c26-10 58-11 90-11s64 1 90 11" fill="none" stroke="#a16207" stroke-width="9" stroke-linecap="round" opacity="0.5"/>
+  <!-- ear tufts -->
+  <path d="M66 82c-6-22 2-36 18-46 4 16 10 24 20 30z" fill="url(#owlBodyGrad)" stroke="#4c1d95" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M174 82c6-22-2-36-18-46-4 16-10 24-20 30z" fill="url(#owlBodyGrad)" stroke="#4c1d95" stroke-width="4" stroke-linejoin="round"/>
+  <!-- body -->
+  <path d="M120 42c38 0 64 30 66 76 2 46-26 86-66 86s-68-40-66-86c2-46 28-76 66-76z" fill="url(#owlBodyGrad)" stroke="#4c1d95" stroke-width="5"/>
+  <!-- belly -->
+  <path d="M120 120c25 0 42 20 42 48 0 23-19 36-42 36s-42-13-42-36c0-28 17-48 42-48z" fill="url(#owlBellyGrad)" stroke="#e9d5ff" stroke-width="3"/>
+  <!-- belly feathers -->
+  <path d="M104 158c5 6 11 6 16 0M120 158c5 6 11 6 16 0M112 174c5 6 11 6 16 0" fill="none" stroke="#d97706" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  <!-- wings -->
+  <path d="M62 108c-20 10-30 36-22 60 6 16 18 20 26 8 8-13 6-44 6-58z" fill="#6d28d9" stroke="#4c1d95" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M178 108c20 10 30 36 22 60-6 16-18 20-26 8-8-13-6-44-6-58z" fill="#6d28d9" stroke="#4c1d95" stroke-width="5" stroke-linejoin="round"/>
+  <!-- eyes -->
+  <circle cx="96" cy="94" r="27" fill="#ffffff" stroke="#4c1d95" stroke-width="5"/>
+  <circle cx="144" cy="94" r="27" fill="#ffffff" stroke="#4c1d95" stroke-width="5"/>
+  <circle cx="100" cy="96" r="13" fill="#1e1b4b"/>
+  <circle cx="140" cy="96" r="13" fill="#1e1b4b"/>
+  <circle cx="105" cy="90" r="4.5" fill="#ffffff"/>
+  <circle cx="145" cy="90" r="4.5" fill="#ffffff"/>
+  <!-- beak -->
+  <path d="M120 102l13 16c-4 8-9 12-13 12s-9-4-13-12z" fill="url(#owlBeakGrad)" stroke="#92400e" stroke-width="4" stroke-linejoin="round"/>
+  <!-- cheeks -->
+  <circle cx="74" cy="120" r="8" fill="#f472b6" opacity="0.45"/>
+  <circle cx="166" cy="120" r="8" fill="#f472b6" opacity="0.45"/>
+  <!-- feet -->
+  <path d="M98 203v9M98 212l-8 6M98 212l8 6M142 203v9M142 212l-8 6M142 212l8 6" fill="none" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+  <!-- small grammar card held at the side -->
+  <g transform="rotate(10 205 150)">
+    <rect x="184" y="128" width="40" height="54" rx="7" fill="#ffffff" stroke="#7b68b5" stroke-width="3"/>
+    <rect x="190" y="135" width="28" height="40" rx="4" fill="none" stroke="#c4b5fd" stroke-width="1.6"/>
+    <polygon points="204,146 215,170 193,170" fill="#e23d3d" stroke="#b91c1c" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <!-- sparkles -->
+  <path d="M38 58l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#fbbf24"/>
+  <path d="M206 46l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#5cc9d6"/>
+</svg>

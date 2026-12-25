@@ -33,6 +33,7 @@ import { calculateLevelAndXP } from '../game/rules';
 import { formatArabicNumber, shapeLabel } from '../game/helpers';
 import { BrandLogo, ProgressBar } from './ui/Primitives';
 import { ShapeCardView, WordCardView, CardBackView, ShapeGlyph } from './CardViews';
+import { CharacterAvatar } from './CharacterAvatar';
 
 interface HomeScreenProps {
   profile: UserProfile;
@@ -133,9 +134,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="flex items-center gap-2 rounded-2xl border border-[#e2d7f0] bg-white hover:bg-[#f7f2ff] px-2 py-1.5 transition-colors"
               title="الملف الشخصي"
             >
-              <span className="w-8 h-8 rounded-xl bg-[#ede9fe] border border-[#c4b5fd] flex items-center justify-center text-lg overflow-hidden shrink-0">
-                {profile.customAvatarUrl ? <img src={profile.customAvatarUrl} alt="" className="w-full h-full object-cover" /> : profile.avatar}
-              </span>
+              <CharacterAvatar
+                avatar={profile.avatar}
+                customAvatarUrl={profile.customAvatarUrl}
+                name={profile.name || profile.username}
+                className="w-8 h-8 rounded-xl bg-[#ede9fe] border border-[#c4b5fd] text-lg shrink-0"
+                imgClassName="w-[90%] h-[90%] object-contain"
+              />
               <span className="text-right hidden md:block">
                 <span className="block text-xs font-black text-[#2b1b4f] leading-tight max-w-[110px] truncate">{profile.name || profile.username}</span>
                 <span className="block text-[10px] font-bold text-[#6d28d9] leading-tight">المستوى {levelData.level}</span>
@@ -170,7 +175,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span className="text-[#6d28d9]">والعب بذكاء!</span>
             </h1>
             <p className="text-sm sm:text-base font-semibold text-[#6e6483] leading-loose max-w-xl">
-              طابق الأشكال الصحيحة بالكلمات والجمل، واستخدم بطاقتي <strong className="text-[#2b1b4f]">الملك</strong> و<strong className="text-[#2b1b4f]">الوزير</strong>، وتدرّب مع بوتات ذكية ثم نافس أصدقاءك. كل مطابقة تعلّمك قاعدة جديدة.
+              طابق الأشكال الصحيحة بالكلمات والجمل، واستخدم البطاقات الخاصة: <strong className="text-[#2b1b4f]">الجوكر الذهبي</strong> و<strong className="text-[#2b1b4f]">الجوكرين الفضيين</strong>، وتدرّب مع بوتات ذكية ثم نافس أصدقاءك. الكلمات والجمل تتجدد بلا توقف!
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -225,6 +230,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
           {/* Card showcase */}
           <div className="relative h-[300px] sm:h-[380px] lg:h-[420px] hidden sm:block" aria-hidden="true">
+            {/* Original temporary character art (owl) — replaced when official character files arrive */}
+            <CharacterAvatar
+              avatar="🦉"
+              decorative
+              className="absolute left-[2%] bottom-[10%] w-[100px] sm:w-[120px] z-30 pointer-events-none drop-shadow-[0_10px_18px_rgba(43,27,79,0.25)] animate-float-soft"
+            />
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] sm:w-[270px] rotate-[-7deg] -translate-x-[56%] opacity-95 pointer-events-none">
               <CardBackView size="auto" className="shadow-xl" />
             </div>
@@ -239,7 +250,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
             <div className="absolute right-[5%] top-[3%] w-[104px] rotate-[12deg] z-20 pointer-events-none">
               <ShapeCardView
-                card={{ id: 'demo_king', shape: 'king', label: 'المَلِك', color: '#EAB308', bonusPoints: 2, usesLeft: 2 }}
+                card={{ id: 'demo_king', shape: 'king', label: 'جوكر ذهبي', color: '#EAB308', bonusPoints: 2, usesLeft: 1 }}
                 size="auto"
                 disabled
               />
@@ -292,7 +303,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <ModeCard
               icon="🎓"
               title="وضع الخبراء"
-              desc="بدون الملك والوزير • تحدٍّ خالص"
+              desc="بدون الجوكر الذهبي والفضي • تحدٍّ خالص"
               color="orange"
               onClick={() => onPlay('expert')}
             />
@@ -420,11 +431,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
             <div className="rounded-2xl border border-[#fde68a] bg-[#fffbeb] p-3 flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center border border-[#fde68a]"><Crown size={18} className="text-[#d97706]" /></span>
-              <p className="text-[11px] sm:text-xs font-bold text-[#78350f] leading-relaxed">الملك: بطاقة واحدة في البنك، تُستخدم مرتين، +2 نقطة لكل استخدام، ويمكن الاحتفاظ بها والسحب بدلاً من لعبها.</p>
+              <p className="text-[11px] sm:text-xs font-bold text-[#78350f] leading-relaxed">الجوكر الذهبي (الملك): بطاقة واحدة، تطابق أي شكل مرة واحدة، وتُحسب بكلمتين (+2) ضمن كروت الكلمات في نهاية المباراة.</p>
             </div>
             <div className="rounded-2xl border border-[#ddd6fe] bg-[#f5f3ff] p-3 flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center border border-[#ddd6fe] text-lg">📜</span>
-              <p className="text-[11px] sm:text-xs font-bold text-[#4c1d95] leading-relaxed">الوزير: بطاقتان في البنك، تطابق أي كلمة، +2 نقطة. النقاط يحسبها الخادم لمنع أي تكرار أو تلاعب.</p>
+              <p className="text-[11px] sm:text-xs font-bold text-[#4c1d95] leading-relaxed">الجوكران الفضيان (الوزير): بطاقتان، كل منهما تطابق أي شكل مرة واحدة وتُحسب بكلمة واحدة (+1) في نهاية المباراة. عند تعادل النقاط يفوز صاحب أشكال اليد الأقل.</p>
             </div>
           </div>
         </section>

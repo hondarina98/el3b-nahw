@@ -1301,11 +1301,15 @@ app.post('/api/payments/webhook', handleWebhook);
 /* ------------------------------------------------------------------ */
 
 function rewardSummaryFor(state, side, applied, previousLevel) {
+  const isDraw = state.winner === 'draw';
   const won = state.winner === side;
   const opp = engine.otherSide(side);
   return {
-    winner: won ? 'me' : 'opponent',
+    winner: isDraw ? 'draw' : won ? 'me' : 'opponent',
     won,
+    isDraw,
+    playerRemainingShapes: (state.players[side].hand || []).length,
+    opponentRemainingShapes: (state.players[opp].hand || []).length,
     reason: state.finishReason,
     playerScore: state.players[side].score,
     opponentScore: state.players[opp].score,
@@ -1493,7 +1497,7 @@ app.post('/api/game/match/:id/move', moveLimiter, authMiddleware, async (req, re
           room.lastActivityAt = now;
           if (state.status === 'finished') {
             room.status = 'finished';
-            room.winnerRole = state.winner === 'player' ? 'host' : 'guest';
+            room.winnerRole = state.winner === 'draw' ? null : state.winner === 'player' ? 'host' : 'guest';
             room.finishReason = state.finishReason;
           }
           await store.saveRoom(room);
@@ -2222,6 +2226,31 @@ app.post('/api/classes/leave', authMiddleware, async (req, res) => {
     return sendError(res, 500, 'تعذر مغادرة الفصل.');
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Local E2E test fixtures (NEVER enabled in production)               */
+/* ------------------------------------------------------------------ */
+
+if (process.env.NODE_ENV !== 'production' && process.env.ENABLE_TEST_FIXTURES === 'true') {
+  app.post('/api/test/fixtures/grant', authMiddleware, async (req, res) => {
+    try {
+      const user = await store.getUser(req.userId);
+      if (!user) return sendError(res, 404, 'المستخدم غير موجود.');
+      const next = {
+        ...user,
+        isPremium: true,
+        seasonPassPremium: true,
+        coins: Math.max(user.coins || 0, 5000),
+        xp: Math.max(user.xp || 0, 200),
+        unlockedSkins: Array.from(new Set([...(user.unlockedSkins || []), 'skin_classic', 'skin_modern', 'skin_cosmic'])),
+      };
+      const saved = await store.saveUser(next);
+      return res.json({ success: true, user: publicUser(saved) });
+    } catch {
+      return sendError(res, 500, 'تعذر تجهيز بيانات الاختبار.');
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /* API 404 + SPA fallback                                              */

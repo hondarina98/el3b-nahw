@@ -19,7 +19,7 @@ const shape = (id: string, type: string, extra: Record<string, unknown> = {}) =>
   ...extra,
 });
 const KING = () => shape('king_1', 'king', { bonusPoints: 2, usesLeft: 2 });
-const WAZIR = (id = 'wazir_1') => shape(id, 'wazir', { bonusPoints: 2 });
+const WAZIR = (id = 'wazir_1') => shape(id, 'wazir', { bonusPoints: 1 });
 const TRI = (id = 'tri_1') => shape(id, 'small_triangle');
 const CIR = (id = 'cir_1') => shape(id, 'small_circle');
 const BIG_TRI = (id = 'btri_1') => shape(id, 'big_triangle');
@@ -67,7 +67,7 @@ test('matches only the correct shape with its grammar category', () => {
   }
 });
 
-test('King has exactly two uses, adds +2 each time, then cannot be played again', () => {
+test('Golden joker (King) is single-use, counts as two words (+2), and cannot be played twice', () => {
   const state = makeState();
   state.players.player.hand = [KING(), SQ('sq_p')];
   state.boardSlots = [
@@ -79,42 +79,53 @@ test('King has exactly two uses, adds +2 each time, then cannot be played again'
 
   const first = engine.applyMove(state, 'player', { moveId: 'm1', type: 'match', shapeId: 'king_1', slotIndex: 0 }, NOW + 10);
   assert.equal(first.mismatch, undefined);
-  const kingAfterFirst = state.players.player.hand.find((c: any) => c.id === 'king_1');
-  assert.ok(kingAfterFirst, 'King stays in hand after first use');
-  assert.equal(kingAfterFirst.usesLeft, 1);
-  assert.equal(state.players.player.jokersPlayed.length, 1);
-  assert.equal(state.players.player.score, 3, '1 for captured word + 2 King bonus');
-
-  state.turn = 'player';
-  engine.applyMove(state, 'player', { moveId: 'm2', type: 'match', shapeId: 'king_1', slotIndex: 1 }, NOW + 20);
-  assert.equal(state.players.player.hand.some((c: any) => c.id === 'king_1'), false, 'King is discarded after second use');
-  assert.equal(state.players.player.jokersPlayed.length, 2);
-  assert.equal(state.players.player.score, 6, '2 captured words + 4 King bonus');
+  assert.equal(state.players.player.hand.some((c: any) => c.id === 'king_1'), false, 'Golden joker leaves the hand after being played');
+  assert.equal(state.players.player.jokersPlayed.length, 1, 'Golden joker is kept with word cards for end-of-game scoring');
+  assert.equal(state.players.player.jokersPlayed[0].bonusPoints, 2, 'Golden joker counts as two words');
+  assert.equal(state.players.player.score, 3, '1 for captured word + 2 golden joker words');
 
   state.turn = 'player';
   assert.throws(
-    () => engine.applyMove(state, 'player', { moveId: 'm3', type: 'match', shapeId: 'king_1', slotIndex: 2 }, NOW + 30),
+    () => engine.applyMove(state, 'player', { moveId: 'm2', type: 'match', shapeId: 'king_1', slotIndex: 1 }, NOW + 20),
     (err: any) => err.code === 'CARD_NOT_IN_HAND',
-    'A consumed King cannot be played a third time'
+    'A joker cannot be played a second time (official booklet: kept with word cards)'
   );
-  assert.equal(state.players.player.score, 6);
+  assert.equal(state.players.player.score, 3);
 });
 
-test('Wazir adds +2 and repeated moveId never duplicates points', () => {
+test('deck has exactly 1 golden joker (worth 2 words) and 2 silver jokers (worth 1 word each), all single-use', () => {
+  const deck = engine.generateShapeDeck('large');
+  const gold = deck.filter((c: any) => c.shape === 'king');
+  const silver = deck.filter((c: any) => c.shape === 'wazir');
+  assert.equal(gold.length, 1);
+  assert.equal(silver.length, 2);
+  assert.equal(gold[0].bonusPoints, 2);
+  assert.ok(silver.every((c: any) => c.bonusPoints === 1));
+  const state = makeState();
+  state.players.player.hand = [WAZIR('s1'), WAZIR('s2')];
+  state.boardSlots = [word('w1', 'noun', 'كتاب'), word('w2', 'verb', 'قرأ'), null, null, null, null, null, null];
+  engine.applyMove(state, 'player', { moveId: 's1m', type: 'match', shapeId: 's1', slotIndex: 0 }, NOW + 10);
+  state.turn = 'player';
+  engine.applyMove(state, 'player', { moveId: 's2m', type: 'match', shapeId: 's2', slotIndex: 1 }, NOW + 20);
+  assert.equal(state.players.player.jokersPlayed.length, 2);
+  assert.equal(state.players.player.score, 4, '2 captured words + 2 silver joker words (1 each)');
+});
+
+test('Wazir (silver joker) adds +1 and repeated moveId never duplicates points', () => {
   const state = makeState();
   state.players.player.hand = [WAZIR('wz1'), WAZIR('wz2'), TRI('tri_safe')];
 
   const move = { moveId: 'same-move', type: 'match', shapeId: 'wz1', slotIndex: 0 };
   const res1 = engine.applyMove(state, 'player', move, NOW + 10);
   assert.equal(res1.duplicate, false);
-  assert.equal(state.players.player.score, 3);
+  assert.equal(state.players.player.score, 2, '1 captured word + 1 silver joker');
   assert.equal(state.players.player.capturedWords.length, 1);
   assert.equal(state.players.player.jokersPlayed.length, 1);
 
   // Re-sending the same move (even after the turn changed) is idempotent.
   const res2 = engine.applyMove(state, 'player', move, NOW + 10);
   assert.equal(res2.duplicate, true);
-  assert.equal(state.players.player.score, 3);
+  assert.equal(state.players.player.score, 2);
   assert.equal(state.players.player.capturedWords.length, 1);
   assert.equal(state.players.player.jokersPlayed.length, 1);
   assert.equal(state.boardSlots[0], null);
@@ -129,18 +140,23 @@ test('drawing rules: blocked by a playable regular card, allowed with King prese
     (err: any) => err.code === 'CANNOT_DRAW'
   );
 
-  const preserve = makeState();
-  preserve.boardSlots = [word('w_noun', 'noun', 'كتاب'), null, null, null, null, null, null, null];
-  preserve.players.player.hand = [KING(), CIR('cir')]; // no regular playable card (no verb on board)
-  preserve.shapeBank = [SQ('drawn_sq'), CIR('next_cir')];
-  assert.equal(engine.canPlayerDrawFromShapeBank(preserve.players.player.hand, preserve.boardSlots), true);
+  // Holding a joker = holding a playable card (jokers match any word), so drawing is blocked (booklet p.5).
+  const holdingJoker = makeState();
+  holdingJoker.boardSlots = [word('w_noun', 'noun', 'كتاب'), null, null, null, null, null, null, null];
+  holdingJoker.players.player.hand = [KING(), CIR('cir')];
+  assert.equal(engine.canPlayerDrawFromShapeBank(holdingJoker.players.player.hand, holdingJoker.boardSlots), false);
 
-  const res = engine.applyMove(preserve, 'player', { moveId: 'd2', type: 'draw' }, NOW + 10);
+  // No playable card in hand: drawing one card is allowed and passes the turn when it doesn't match.
+  const noMatch = makeState();
+  noMatch.boardSlots = [word('w_noun', 'noun', 'كتاب'), null, null, null, null, null, null, null];
+  noMatch.players.player.hand = [CIR('cir')];
+  noMatch.shapeBank = [SQ('drawn_sq'), CIR('next_cir')];
+  assert.equal(engine.canPlayerDrawFromShapeBank(noMatch.players.player.hand, noMatch.boardSlots), true);
+  const res = engine.applyMove(noMatch, 'player', { moveId: 'd2', type: 'draw' }, NOW + 10);
   assert.equal(res.duplicate, false);
-  assert.ok(preserve.players.player.hand.some((c: any) => c.id === 'king_1'), 'King was preserved in hand');
-  assert.ok(preserve.players.player.hand.some((c: any) => c.id === 'drawn_sq'), 'Drawn card added to hand');
-  assert.equal(preserve.turn, 'opponent', 'A non-matching drawn card passes the turn');
-  assert.equal(preserve.shapeBank.length, 1);
+  assert.ok(noMatch.players.player.hand.some((c: any) => c.id === 'drawn_sq'), 'Drawn card added to hand');
+  assert.equal(noMatch.turn, 'opponent', 'A non-matching drawn card passes the turn');
+  assert.equal(noMatch.shapeBank.length, 1);
 });
 
 test('drawing a card that matches the board keeps the turn with the drawer', () => {
@@ -248,37 +264,76 @@ test('bomb explosion subtracts 2 points from the holder and is resolved by a tic
   assert.equal(res.state.lastEvent.type, 'bomb_exploded');
 });
 
-test('emptying the last card while shape bank is empty ends the match with that player as winner', () => {
+test('emptying the last card while shape bank is empty does NOT grant instant win; scores at end (booklet rule)', () => {
   const state = makeState();
   state.players.player.hand = [TRI('tri_last')];
   state.shapeBank = [];
   state.boardSlots = [word('w1', 'noun', 'كتاب'), word('w2', 'verb', 'قرأ'), null, null, null, null, null, null];
   state.wordBank = [word('wb', 'noun', 'باقي')];
+  state.players.opponent.hand = [SQ('o_sq')]; // cannot match verb on board -> stuck triggers end-of-game scoring
+  state.players.opponent.capturedWords = [word('o1', 'noun'), word('o2', 'verb'), word('o3', 'noun')];
+  state.players.opponent.score = 3;
   const res = engine.applyMove(state, 'player', { moveId: 'finish1', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
   assert.equal(state.status, 'finished');
-  assert.equal(state.winner, 'player');
-  assert.equal(state.finishReason, 'hand_finished_shape_bank_empty');
-  assert.ok(state.finalResult.earnedXP >= 200);
-  assert.equal(state.finalResult.coinsEarned, 10);
-  // A finished match rejects further moves.
+  assert.equal(state.winner, 'opponent', 'scored by points (3 vs 1), not instant empty-hand win');
+  assert.equal(state.finishReason, 'no_moves_shape_bank_empty');
+  assert.equal(res.duplicate, false);
   assert.throws(
     () => engine.applyMove(state, 'player', { moveId: 'finish2', type: 'timeout' }, NOW + 20),
     (err: any) => err.code === 'GAME_OVER'
   );
-  assert.equal(res.duplicate, false);
 });
 
-test('emptying the board when word bank is empty ends the match by score (ties go to the player)', () => {
+test('endless word flow: emptying the board with an empty bank deals a fresh unique batch and never ends the match', () => {
   const state = makeState();
   state.boardSlots = [word('w1', 'noun', 'كتاب'), null, null, null, null, null, null, null];
   state.wordBank = [];
-  state.players.player.hand = [TRI('tri_last')];
-  state.players.opponent.capturedWords = [word('o1', 'noun'), word('o2', 'verb')];
-  state.players.opponent.score = 2;
-  engine.applyMove(state, 'player', { moveId: 'finish3', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
-  assert.equal(state.status, 'finished');
-  assert.equal(state.winner, 'opponent', 'opponent has 2 points vs player 1');
-  assert.equal(state.finishReason, 'word_bank_empty');
+  state.shapeBank = [SQ('bank_a'), CIR('bank_b')];
+  state.players.player.hand = [TRI('tri_last'), SQ('sq_keep')];
+  state.players.opponent.hand = [SQ('o_sq')];
+  engine.applyMove(state, 'player', { moveId: 'flow1', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
+  assert.equal(state.status, 'playing', 'word bank exhaustion must not end the match');
+  assert.equal(state.round, 2);
+  assert.equal(state.boardSlots.filter(Boolean).length, 8, 'a full new batch of 8 words is dealt');
+  assert.ok(state.wordBank.length >= 12, 'reserve buffer is replenished');
+  const allTexts = [...state.boardSlots.filter(Boolean).map((w: any) => w.text), ...state.wordBank.map((w: any) => w.text)];
+  assert.equal(new Set(allTexts).size, allTexts.length, 'no repeated word text inside the new batch + reserve');
+  assert.ok(allTexts.length >= 20);
+});
+
+test('end-of-match scoring: higher score wins, score tie-breaks by fewer remaining shapes, equal is a draw', () => {
+  const setup = (oppHand: any[], oppCaptured: any[]) => {
+    const s = makeState();
+    s.shapeBank = [];
+    s.boardSlots = [word('w1', 'noun', 'كتاب'), word('w2', 'verb', 'قرأ'), null, null, null, null, null, null];
+    s.players.player.hand = [TRI('tri_last'), SQ('extra_p')]; // 1 shape left after playing
+    s.players.opponent.hand = oppHand;
+    s.players.opponent.capturedWords = oppCaptured;
+    return s;
+  };
+
+  // Clear score winner: opponent has 2 points vs player 1 (opponent cannot move -> shape bank empty -> score).
+  const clear = setup([SQ('o1_s'), SQ('o2_s')], [word('o1', 'noun'), word('o2', 'verb')]);
+  engine.applyMove(clear, 'player', { moveId: 'c1', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
+  assert.equal(clear.status, 'finished');
+  assert.equal(clear.winner, 'opponent');
+  assert.equal(clear.finishReason, 'no_moves_shape_bank_empty');
+
+  // Score tie (1-1) -> player has fewer remaining shapes (1 < 2).
+  const tieShapes = setup([SQ('o1_s'), SQ('o2_s')], [word('o1', 'noun')]);
+  engine.applyMove(tieShapes, 'player', { moveId: 't1', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
+  assert.equal(tieShapes.status, 'finished');
+  assert.equal(tieShapes.winner, 'player', 'fewer remaining shapes (1 < 2) wins tie-break');
+  assert.equal(tieShapes.finishReason, 'no_moves_shape_bank_empty_tiebreak_fewer_shapes');
+
+  // Score tie AND equal remaining shapes -> explicit draw.
+  const trueDraw = setup([SQ('o_keep')], [word('o1', 'noun')]);
+  engine.applyMove(trueDraw, 'player', { moveId: 'd1', type: 'match', shapeId: 'tri_last', slotIndex: 0 }, NOW + 10);
+  assert.equal(trueDraw.status, 'finished');
+  assert.equal(trueDraw.winner, 'draw', 'equal score and equal remaining shapes must be a draw');
+  assert.equal(trueDraw.finishReason, 'no_moves_shape_bank_empty_draw');
+  assert.equal(engine.sanitizeState(trueDraw, 'player', NOW + 20).winner, 'draw');
+  assert.equal(engine.sanitizeState(trueDraw, 'opponent', NOW + 20).winner, 'draw');
 });
 
 test('emptying all 8 slots deals a fresh batch of 8 words and advances the round', () => {
@@ -290,8 +345,10 @@ test('emptying all 8 slots deals a fresh batch of 8 words and advances the round
   assert.equal(state.status, 'playing');
   assert.equal(state.round, 2);
   assert.equal(state.boardSlots.filter(Boolean).length, 8);
-  assert.equal(state.wordBank.length, 0);
+  assert.ok(state.wordBank.length >= 12, 'reserve word buffer is refilled for endless flow');
   assert.ok(state.boardSlots[0].id.startsWith('nb_'));
+  const newTexts = [...state.boardSlots.filter(Boolean).map((w: any) => w.text), ...state.wordBank.map((w: any) => w.text)];
+  assert.equal(new Set(newTexts).size, newTexts.length, 'fresh batch and reserve do not repeat texts');
 });
 
 test('fog reveal countdown hides cards only after the 5 second grace period', () => {
@@ -361,8 +418,10 @@ test('bot levels differ in behaviour, never execute illegal moves, and legendary
   assert.equal(legendary.intentionalMistakes, 0, 'legendary never makes mistakes');
 
   const best = engine.botSelectMove(hand, board, 'legendary');
+  assert.ok(best, 'legendary must return a valid move');
   assert.equal(best.shapeCard.shape, 'wazir', 'legendary maximises score by playing a joker when available');
-  const mediumMove = engine.botSelectMove(hand, board, 'medium');
+  const mediumMove = engine.botSelectMove(hand, board, 'medium', () => 0.5);
+  assert.ok(mediumMove, 'medium with deterministic rng=0.5 returns a move');
   assert.notEqual(mediumMove.shapeCard.shape, 'wazir', 'medium preserves jokers when a regular match exists');
 });
 

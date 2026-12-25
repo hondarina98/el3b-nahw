@@ -135,15 +135,15 @@ test('generate decks returns valid arrays with proper lengths and size options',
   // Verify exactly 1 King card and exactly 2 Wazir cards
   const kingCards = shapeDeck.filter((c) => c.shape === 'king');
   assert.equal(kingCards.length, 1, 'Shape bank has exactly 1 King card');
-  assert.equal(kingCards[0].usesLeft, 2, 'King card has 2 uses');
-  assert.equal(kingCards[0].bonusPoints, 2, 'King card has 2 bonus points');
+  assert.equal(kingCards[0].usesLeft, 1, 'Golden joker is single-use and then kept with word cards');
+  assert.equal(kingCards[0].bonusPoints, 2, 'Golden joker counts as two words at end of match');
 
   const wazirCards = shapeDeck.filter((c) => c.shape === 'wazir');
-  assert.equal(wazirCards.length, 2, 'Shape bank has exactly 2 Wazir cards');
-  assert.equal(wazirCards[0].bonusPoints, 2, 'Wazir card has 2 bonus points');
+  assert.equal(wazirCards.length, 2, 'Shape bank has exactly 2 Wazir (silver joker) cards');
+  assert.equal(wazirCards[0].bonusPoints, 1, 'Wazir (silver joker) has 1 word value at end of match');
 });
 
-test('canPlayerDrawFromShapeBank adheres to King preservation and playable card rules', () => {
+test('canPlayerDrawFromShapeBank: draw only when no card in hand matches (jokers count as matches)', () => {
   const board: WordCard[] = [
     { id: 'w1', category: 'noun', text: 'كتاب', explanation: '' },
     { id: 'w2', category: 'particle', text: 'في', explanation: '' },
@@ -157,13 +157,12 @@ test('canPlayerDrawFromShapeBank adheres to King preservation and playable card 
   ];
   assert.equal(canPlayerDrawFromShapeBank(handWithMatchingRegular, board), false);
 
-  // Case 2: Player has NO regular match, but holds the King card!
-  // Player CAN draw from bank because they can choose to preserve the King card!
-  const handWithOnlyKingMatching: ShapeCard[] = [
-    { id: 's1', shape: 'small_circle', label: 'فعل', color: '#ff0' }, // no verb on board
-    { id: 'k1', shape: 'king', label: 'الملك', color: '#fa0', usesLeft: 2, bonusPoints: 2 },
+  // Case 2: Player has no regular match but holds a joker (matches any card) -> CANNOT draw.
+  const handWithOnlyJokerMatching: ShapeCard[] = [
+    { id: 's1', shape: 'small_circle', label: 'فعل', color: '#ff0' },
+    { id: 'k1', shape: 'king', label: 'جوكر ذهبي', color: '#fa0', usesLeft: 1, bonusPoints: 2 },
   ];
-  assert.equal(canPlayerDrawFromShapeBank(handWithOnlyKingMatching, board), true);
+  assert.equal(canPlayerDrawFromShapeBank(handWithOnlyJokerMatching, board), false);
 
   // Case 3: Player has NO playable card at all
   // Player CAN draw from bank

@@ -273,7 +273,7 @@ export interface MatchSnapshot {
     jokersCount: number;
     score: number;
   };
-  winner: 'me' | 'opponent' | null;
+  winner: 'me' | 'opponent' | 'draw' | null;
   finishReason: string | null;
   bomb: { holder: 'me' | 'opponent'; expiresAt: number; word: WordCard } | null;
   duel: { word: WordCard; active: boolean } | null;
@@ -302,8 +302,11 @@ export interface MatchMovePayload {
 }
 
 export interface MatchRewardSummary {
-  winner: 'me' | 'opponent';
+  winner: 'me' | 'opponent' | 'draw';
   won: boolean;
+  isDraw?: boolean;
+  playerRemainingShapes?: number;
+  opponentRemainingShapes?: number;
   reason: string;
   playerScore: number;
   opponentScore: number;

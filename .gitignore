@@ -2,7 +2,13 @@ node_modules/
 build/
 dist/
 coverage/
+test-results/
+playwright-report/
 .DS_Store
 *.log
 .env*
 !.env.example
+
+# Generated PDF page previews are large; keep only the manifest and regenerate with scripts/render-pdfs.mjs
+docs/pdf-previews/*.png
+docs/asset-inventory-summary.txt

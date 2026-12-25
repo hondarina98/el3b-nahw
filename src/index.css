@@ -359,3 +359,352 @@ html[data-reduce-motion="true"] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Card back themes (official front face never changes)                */
+/* ------------------------------------------------------------------ */
+
+.card-back-cosmic {
+  background-color: #140f33;
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(196, 181, 253, 0.5) 0, transparent 34%),
+    radial-gradient(circle at 82% 78%, rgba(94, 234, 212, 0.38) 0, transparent 38%),
+    radial-gradient(circle at 70% 18%, rgba(217, 54, 143, 0.35) 0, transparent 28%),
+    linear-gradient(160deg, #1b1145 0%, #3b1d7a 48%, #0d3547 100%);
+}
+
+/* Subtle table accents for the modern & cosmic skins. Front faces stay official. */
+html[data-card-theme="modern"] .game-bg {
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(14, 165, 165, 0.22) 0, transparent 36%),
+    radial-gradient(circle at 100% 0%, rgba(92, 201, 214, 0.2) 0, transparent 34%),
+    radial-gradient(circle at 50% 100%, rgba(109, 40, 217, 0.1) 0, transparent 38%);
+}
+html[data-card-theme="cosmic"] .game-bg {
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(167, 139, 250, 0.22) 0, transparent 34%),
+    radial-gradient(circle at 90% 0%, rgba(217, 54, 143, 0.18) 0, transparent 32%),
+    radial-gradient(circle at 50% 100%, rgba(14, 165, 165, 0.18) 0, transparent 40%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Color-blind mode: shape + text markers, never color alone           */
+/* ------------------------------------------------------------------ */
+
+.card-cb-marker {
+  display: none;
+  position: absolute;
+  left: 6%;
+  z-index: 20;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  font-weight: 900;
+  line-height: 1.25;
+  padding: 1px 5px;
+  font-size: clamp(7px, 4.6cqw, 11px);
+  white-space: nowrap;
+  pointer-events: none;
+}
+html[data-color-blind-mode="true"] .card-cb-marker {
+  display: block;
+}
+html[data-color-blind-mode="true"] .playing-card[data-shape] {
+  border-style: dashed;
+  border-width: 3px;
+}
+html[data-color-blind-mode="true"] .playing-card[data-shape] .playing-card__frame {
+  border-style: double;
+  border-width: 4px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark mode — surfaces & text only; official paper cards untouched    */
+/* ------------------------------------------------------------------ */
+
+html[data-dark-mode="true"] {
+  color-scheme: dark;
+}
+html[data-dark-mode="true"] body {
+  background: #0e0b1a;
+  color: #ece7fb;
+}
+html[data-dark-mode="true"] .play-bg {
+  background-color: #0e0b1a;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(14, 165, 165, 0.18) 0, transparent 30%),
+    radial-gradient(circle at 88% 12%, rgba(217, 54, 143, 0.16) 0, transparent 28%),
+    radial-gradient(circle at 82% 92%, rgba(242, 140, 40, 0.12) 0, transparent 32%),
+    radial-gradient(circle at 8% 86%, rgba(109, 40, 217, 0.22) 0, transparent 28%);
+}
+html[data-dark-mode="true"] .game-bg {
+  background-color: #0e0b1a;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(14, 165, 165, 0.2) 0, transparent 36%),
+    radial-gradient(circle at 100% 0%, rgba(217, 54, 143, 0.16) 0, transparent 34%),
+    radial-gradient(circle at 50% 100%, rgba(109, 40, 217, 0.22) 0, transparent 40%);
+}
+
+/* Neutral light surfaces -> dark aubergine surfaces */
+html[data-dark-mode="true"] .surface,
+html[data-dark-mode="true"] .modal-panel,
+html[data-dark-mode="true"] .modal-header,
+html[data-dark-mode="true"] .modal-footer,
+html[data-dark-mode="true"] .stat-chip,
+html[data-dark-mode="true"] .icon-btn,
+html[data-dark-mode="true"] .btn-soft,
+html[data-dark-mode="true"] .input,
+html[data-dark-mode="true"] [class~="bg-white"],
+html[data-dark-mode="true"] [class*="bg-white/9"],
+html[data-dark-mode="true"] [class*="bg-[#fffdf9]"],
+html[data-dark-mode="true"] [class*="bg-[#faf7ff]"],
+html[data-dark-mode="true"] [class*="bg-[#faf5ff]"],
+html[data-dark-mode="true"] [class*="bg-[#f5f0fb]"],
+html[data-dark-mode="true"] [class*="bg-[#f5f0ff]"],
+html[data-dark-mode="true"] [class*="bg-[#f5f3ff]"],
+html[data-dark-mode="true"] [class*="bg-[#f7f2ff]"],
+html[data-dark-mode="true"] [class*="bg-[#f3ecfc]"],
+html[data-dark-mode="true"] [class*="bg-[#f1ebfa]"],
+html[data-dark-mode="true"] [class*="bg-[#efe7f8]"],
+html[data-dark-mode="true"] [class*="bg-[#f3f0f7]"],
+html[data-dark-mode="true"] [class*="bg-[#f7f2f9]"],
+html[data-dark-mode="true"] [class*="bg-[#ede9fe]"] {
+  background-color: #1b1630 !important;
+}
+html[data-dark-mode="true"] .stat-chip,
+html[data-dark-mode="true"] .icon-btn,
+html[data-dark-mode="true"] .btn-soft,
+html[data-dark-mode="true"] .input,
+html[data-dark-mode="true"] .surface,
+html[data-dark-mode="true"] .modal-panel,
+html[data-dark-mode="true"] [class~="bg-white"] {
+  border-color: #3a3159 !important;
+}
+html[data-dark-mode="true"] .icon-btn,
+html[data-dark-mode="true"] .btn-soft,
+html[data-dark-mode="true"] .stat-chip {
+  color: #e9e3fb !important;
+}
+html[data-dark-mode="true"] .modal-body {
+  background-color: #1b1630;
+}
+html[data-dark-mode="true"] .modal-backdrop {
+  background: rgba(6, 4, 16, 0.78);
+}
+html[data-dark-mode="true"] .input {
+  color: #f5f1ff !important;
+  background-color: #151129 !important;
+}
+html[data-dark-mode="true"] .input::placeholder {
+  color: #8d82ad !important;
+}
+html[data-dark-mode="true"] .btn-ghost {
+  color: #cfc5ea !important;
+}
+html[data-dark-mode="true"] .btn-ghost:hover {
+  background-color: #241d3d !important;
+  color: #ffffff !important;
+}
+html[data-dark-mode="true"] .progress-track {
+  background-color: #2c2447;
+}
+
+/* Neutral borders */
+html[data-dark-mode="true"] [class*="border-[#e9dff5]"],
+html[data-dark-mode="true"] [class*="border-[#eee5f8]"],
+html[data-dark-mode="true"] [class*="border-[#e2d7f0]"],
+html[data-dark-mode="true"] [class*="border-[#d8cfe6]"],
+html[data-dark-mode="true"] [class*="border-[#f1eaf9]"],
+html[data-dark-mode="true"] [class*="border-[#e9e2f2]"] {
+  border-color: #3a3159 !important;
+}
+
+/* Text colors */
+html[data-dark-mode="true"] [class*="text-[#2b1b4f]"],
+html[data-dark-mode="true"] [class*="text-[#4b3f68]"],
+html[data-dark-mode="true"] [class*="text-[#5b5170]"],
+html[data-dark-mode="true"] [class*="text-[#334155]"],
+html[data-dark-mode="true"] [class*="text-[#28306b]"] {
+  color: #f1ecff !important;
+}
+html[data-dark-mode="true"] [class*="text-[#6e6483]"],
+html[data-dark-mode="true"] [class*="text-[#857b98]"],
+html[data-dark-mode="true"] [class*="text-[#8b80a3]"] {
+  color: #b9add8 !important;
+}
+html[data-dark-mode="true"] [class*="text-[#4c1d95]"],
+html[data-dark-mode="true"] [class*="text-[#5b21b6]"],
+html[data-dark-mode="true"] [class*="text-[#6d28d9]"] {
+  color: #c9b8ff !important;
+}
+
+/* Tinted alerts/cards: green, amber, red, blue */
+html[data-dark-mode="true"] [class*="bg-[#f0fdf4]"],
+html[data-dark-mode="true"] [class*="bg-[#ecfdfa]"],
+html[data-dark-mode="true"] [class*="bg-[#ecfdf5]"],
+html[data-dark-mode="true"] [class*="bg-[#dcfce7]"] {
+  background-color: #10261c !important;
+}
+html[data-dark-mode="true"] [class*="text-[#166534]"],
+html[data-dark-mode="true"] [class*="text-[#15803d]"],
+html[data-dark-mode="true"] [class*="text-[#047857]"],
+html[data-dark-mode="true"] [class*="text-[#0b8484]"],
+html[data-dark-mode="true"] [class*="text-[#0b6b6b]"],
+html[data-dark-mode="true"] [class*="text-[#3b6e6e]"],
+html[data-dark-mode="true"] [class*="text-[#065f46]"] {
+  color: #86efac !important;
+}
+html[data-dark-mode="true"] [class*="border-[#bbf7d0]"],
+html[data-dark-mode="true"] [class*="border-[#a7f3d0]"],
+html[data-dark-mode="true"] [class*="border-[#a7e8e5]"],
+html[data-dark-mode="true"] [class*="border-[#86efac]"] {
+  border-color: #1f5c3c !important;
+}
+
+html[data-dark-mode="true"] [class*="bg-[#fffbeb]"],
+html[data-dark-mode="true"] [class*="bg-[#fff7ed]"],
+html[data-dark-mode="true"] [class*="bg-[#fef3c7]"],
+html[data-dark-mode="true"] [class*="bg-[#fffdf7]"],
+html[data-dark-mode="true"] [class*="bg-[#fefce8]"] {
+  background-color: #2a2110 !important;
+}
+html[data-dark-mode="true"] [class*="text-[#92400e]"],
+html[data-dark-mode="true"] [class*="text-[#b45309]"],
+html[data-dark-mode="true"] [class*="text-[#78350f]"],
+html[data-dark-mode="true"] [class*="text-[#854d0e]"],
+html[data-dark-mode="true"] [class*="text-[#c2410c]"],
+html[data-dark-mode="true"] [class*="text-[#9a3412]"],
+html[data-dark-mode="true"] [class*="text-[#a16207]"] {
+  color: #fcd34d !important;
+}
+html[data-dark-mode="true"] [class*="border-[#fde68a]"],
+html[data-dark-mode="true"] [class*="border-[#fed7aa]"],
+html[data-dark-mode="true"] [class*="border-[#fcd34d]"],
+html[data-dark-mode="true"] [class*="border-[#fdba74]"] {
+  border-color: #6b551b !important;
+}
+
+html[data-dark-mode="true"] [class*="bg-[#fef2f2]"],
+html[data-dark-mode="true"] [class*="bg-[#fff1f2]"] {
+  background-color: #2c1418 !important;
+}
+html[data-dark-mode="true"] [class*="text-[#b91c1c]"],
+html[data-dark-mode="true"] [class*="text-[#991b1b]"],
+html[data-dark-mode="true"] [class*="text-[#9f1239]"],
+html[data-dark-mode="true"] [class*="text-[#dc2626]"] {
+  color: #fca5a5 !important;
+}
+html[data-dark-mode="true"] [class*="border-[#fecaca]"],
+html[data-dark-mode="true"] [class*="border-[#fca5a5]"],
+html[data-dark-mode="true"] [class*="border-[#fecdd3]"] {
+  border-color: #6b2028 !important;
+}
+
+html[data-dark-mode="true"] [class*="bg-[#eff6ff]"],
+html[data-dark-mode="true"] [class*="bg-[#e0f2fe]"] {
+  background-color: #12203a !important;
+}
+html[data-dark-mode="true"] [class*="text-[#1d4ed8]"],
+html[data-dark-mode="true"] [class*="text-[#0369a1]"],
+html[data-dark-mode="true"] [class*="text-[#1e40af]"] {
+  color: #93c5fd !important;
+}
+
+/* Gradient headers that fade to white -> dark surface */
+html[data-dark-mode="true"] [class*="to-white"] {
+  background-image: none !important;
+  background-color: #1b1630 !important;
+}
+
+/* Keep the official paper cards (front and back) untouched in dark mode */
+html[data-dark-mode="true"] .playing-card {
+  background-color: #ffffff !important;
+  border-color: #c7b6e6 !important;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-dark-mode="true"] .playing-card .playing-card__frame {
+  border-color: #7b68b5 !important;
+}
+html[data-dark-mode="true"] .playing-card [class~="bg-white"] {
+  background-color: #ffffff !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#28306b]"] {
+  color: #28306b !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#2b1b4f]"] {
+  color: #2b1b4f !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#7c6aa8]"] {
+  color: #7c6aa8 !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#8b80a3]"] {
+  color: #8b80a3 !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#92400e]"] {
+  color: #92400e !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="text-[#334155]"] {
+  color: #334155 !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="bg-[#fef3c7]"] {
+  background-color: #fef3c7 !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="bg-[#f1f5f9]"] {
+  background-color: #f1f5f9 !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="border-[#fcd34d]"] {
+  border-color: #fcd34d !important;
+}
+html[data-dark-mode="true"] .playing-card [class*="border-[#cbd5e1]"] {
+  border-color: #cbd5e1 !important;
+}
+html[data-dark-mode="true"] .card-back-cosmic {
+  background-color: #140f33 !important;
+}
+
+html[data-dark-mode="true"] .theme-option {
+  background-color: rgba(34, 26, 66, 0.9) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+}
+html[data-dark-mode="true"] .theme-option--active {
+  background-color: rgba(55, 38, 102, 0.95) !important;
+  border-color: #a78bfa !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Official PDF card artwork (exact scan of the printed cards)         */
+/* ------------------------------------------------------------------ */
+
+.playing-card.official-card {
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 6px 14px rgba(43, 27, 79, 0.18);
+}
+.playing-card.official-card .official-card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 9px;
+  display: block;
+}
+.playing-card.official-card.playing-card--selected {
+  box-shadow: 0 0 0 4px #0ea5a5, 0 14px 26px rgba(43, 27, 79, 0.3);
+}
+html[data-color-blind-mode="true"] .playing-card.official-card {
+  outline: 3px dashed #111827;
+  outline-offset: -3px;
+}
+html[data-dark-mode="true"] .playing-card.official-card {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+html[data-dark-mode="true"] .playing-card.official-card .official-card-face {
+  opacity: 1;
+}

@@ -1,0 +1,108 @@
+{
+  "result": {
+    "label": "before-timer-split",
+    "url": "http://localhost:3000",
+    "measuredAt": "2026-12-24T20:19:50.639Z",
+    "windowMs": 3200,
+    "gameBoardCommits": 13,
+    "avgActualDurationMs": 14.731,
+    "maxActualDurationMs": 18.8,
+    "totalActualDurationMs": 191.5,
+    "phases": {
+      "update": 13
+    }
+  },
+  "commits": [
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 12.499999970197678,
+      "baseDuration": 12.299999982118607,
+      "at": 2179.2999999821186
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 10.400000005960464,
+      "baseDuration": 10.200000017881393,
+      "at": 2426.199999988079
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 11.5,
+      "baseDuration": 11.200000017881393,
+      "at": 2677.199999988079
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 12.400000005960464,
+      "baseDuration": 12.400000005960464,
+      "at": 2937.7999999821186
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 18.799999982118607,
+      "baseDuration": 18.599999994039536,
+      "at": 3182.0999999940395
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 14.900000005960464,
+      "baseDuration": 14.600000023841858,
+      "at": 3428.4000000059605
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 16.900000005960464,
+      "baseDuration": 16.900000005960464,
+      "at": 3681.0999999940395
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 15.300000011920929,
+      "baseDuration": 15.200000017881393,
+      "at": 3934.4000000059605
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 15.200000017881393,
+      "baseDuration": 15.099999994039536,
+      "at": 4182.5999999940395
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 15.300000011920929,
+      "baseDuration": 15.000000029802322,
+      "at": 4435.9000000059605
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 15.399999976158142,
+      "baseDuration": 14.899999976158142,
+      "at": 4676.9000000059605
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 14.899999976158142,
+      "baseDuration": 14.799999982118607,
+      "at": 4928.799999982119
+    },
+    {
+      "id": "GameBoard",
+      "phase": "update",
+      "actualDuration": 17.999999970197678,
+      "baseDuration": 15.599999964237213,
+      "at": 5181.699999988079
+    }
+  ]
+}

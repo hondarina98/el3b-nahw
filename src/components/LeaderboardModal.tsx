@@ -9,6 +9,7 @@ import { UserProfile } from '../game/types';
 import { apiRequest, ApiError } from '../api/client';
 import { Modal, Alert, EmptyState, Spinner } from './ui/Primitives';
 import { formatArabicNumber } from '../game/helpers';
+import { CharacterAvatar } from './CharacterAvatar';
 
 interface LeaderboardModalProps {
   isOpen: boolean;
@@ -79,7 +80,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ isOpen, onCl
         <div className="rounded-2xl border-2 border-[#ddd6fe] bg-[#f5f0ff] p-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-white border border-[#c4b5fd] flex items-center justify-center text-2xl overflow-hidden shrink-0">
-              {userProfile.customAvatarUrl ? <img src={userProfile.customAvatarUrl} alt="" className="w-full h-full object-cover" /> : userProfile.avatar}
+              <CharacterAvatar avatar={userProfile.avatar} customAvatarUrl={userProfile.customAvatarUrl} name={myName} className="w-full h-full" imgClassName="w-[92%] h-[92%] object-contain" />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-extrabold text-[#2b1b4f] truncate">{myName} <span className="text-[10px] bg-[#6d28d9] text-white rounded-md px-1.5 py-0.5 mr-1">أنت</span></div>

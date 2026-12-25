@@ -392,7 +392,7 @@ export const MatchmakingModal: React.FC<MatchmakingModalProps> = ({
   const modeCards: Array<{ id: 'bot' | 'blitz' | 'expert' | 'tutorial' | 'online'; title: string; desc: string; icon: React.ReactNode; badge?: string }> = [
     { id: 'bot', title: 'ضد البوت', desc: 'اختر مستوى الصعوبة والإعدادات', icon: <Bot size={20} /> },
     { id: 'blitz', title: 'مباراة خاطفة', desc: '15 ثانية للدور و20 بطاقة', icon: <Timer size={20} /> },
-    { id: 'expert', title: 'وضع الخبراء', desc: 'بدون الملك والوزير', icon: <Crown size={20} /> },
+    { id: 'expert', title: 'وضع الخبراء', desc: 'بدون الجوكر الذهبي والفضيين', icon: <Crown size={20} /> },
     { id: 'tutorial', title: 'تدريب موجّه', desc: 'بلا طاقة ولا مهلة زمنية', icon: <GraduationCap size={20} /> },
     { id: 'online', title: 'أونلاين', desc: onlineUnlocked ? 'خصم حقيقي أو غرفة خاصة' : 'يتطلب المستوى 7', icon: onlineUnlocked ? <Users size={20} /> : <Lock size={20} /> },
   ];
@@ -601,7 +601,7 @@ export const MatchmakingModal: React.FC<MatchmakingModalProps> = ({
             {(mode === 'bot' || mode === 'blitz' || mode === 'expert') && (
               <div className="space-y-4">
                 {mode === 'expert' && (
-                  <Alert type="info">وضع الخبراء: تُستبعد بطاقتا الملك والوزير من بنك الأشكال — اللعب الخالص بمطابقة الأنواع فقط.</Alert>
+                  <Alert type="info">وضع الخبراء: تُستبعد البطاقات الخاصة (الجوكر الذهبي والجوكران الفضيان) من بنك الأشكال — اللعب الخالص بمطابقة الأنواع فقط.</Alert>
                 )}
                 {mode === 'blitz' && (
                   <Alert type="warning">المباراة الخاطفة: 15 ثانية فقط لكل دور و20 بطاقة كلمة. فكّر بسرعة!</Alert>

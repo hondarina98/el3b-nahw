@@ -36,7 +36,7 @@ export const ONLINE_UNLOCK_LEVEL: number = shared.ONLINE_UNLOCK_LEVEL;
  * - big_circle      → verbal_sentence (جملة فعلية)
  * - square          → particle (حرف)
  * - king / wazir    → wildcard for any word card
- *   (King: 2 uses × 2 bonus points, Wazir: 2 copies × 2 bonus points)
+ *   (King / gold joker: 1 copy, 2 uses × +2 words; Wazir / silver joker: 2 copies × +1 word)
  */
 export function validateMatch(shapeCard: ShapeCard, wordCard: WordCard): boolean {
   return shared.validateMatch(shapeCard, wordCard);
@@ -44,7 +44,7 @@ export function validateMatch(shapeCard: ShapeCard, wordCard: WordCard): boolean
 
 /**
  * 1 point per captured word + bonus points of played jokers
- * (King = 2 per use, Wazir = 2 when configured as such).
+ * (King = 2 per use, Wazir = 1 per card).
  */
 export function calculatePlayerScore(player: Pick<Player, 'capturedWords' | 'jokersPlayed'>): number {
   return shared.calculatePlayerScore(player);
@@ -142,7 +142,8 @@ export function updateAchievements(
   event: {
     type: 'game_win' | 'game_played' | 'match_category' | 'king_played' | 'joker_played' | 'streak_update';
     category?: GrammarCategory;
-    kingCountInGame?: number;
+    /** Total jokers (golden king + silver wazir) used by the player in the match. */
+    jokerCountInGame?: number;
     streak?: number;
   }
 ): { updatedAchievements: Achievement[]; newlyUnlocked: Achievement[]; awardedXP: number } {
@@ -156,7 +157,7 @@ export function updateAchievements(
     if (ach.id === 'first_win' && event.type === 'game_win') progress += 1;
     else if (ach.id === 'win_10' && event.type === 'game_win') progress += 1;
     else if (ach.id === 'play_50' && (event.type === 'game_played' || event.type === 'game_win')) progress += 1;
-    else if (ach.id === 'double_king' && event.type === 'king_played' && (event.kingCountInGame || 0) >= 2) progress = 2;
+    else if (ach.id === 'double_king' && event.type === 'joker_played' && (event.jokerCountInGame || 0) >= 2) progress = Math.max(progress, 2);
     else if (ach.id === 'noun_master' && event.type === 'match_category' && event.category === 'noun') progress += 1;
     else if (ach.id === 'verb_master' && event.type === 'match_category' && event.category === 'verb') progress += 1;
     else if (ach.id === 'streak_5' && event.type === 'streak_update' && (event.streak || 0) >= 5) progress = 5;

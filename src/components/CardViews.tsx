@@ -10,8 +10,12 @@
 
 import React from 'react';
 import { motion } from 'motion/react';
-import { ShapeCard, WordCard, ShapeType } from '../game/types';
-import { LOGO_SRC } from './ui/Primitives';
+import { ShapeCard, WordCard, ShapeType, GameSettingsCardTheme } from '../game/types';
+import { LOGO_SRC, LOGO_SMALL_SRC } from './ui/Primitives';
+import { getOfficialShapeImage, getOfficialWordImage } from '../game/officialCards';
+
+/** Selected card skin (classic / modern / cosmic). Only the BACK and surface accents change; the official front face never changes. */
+export const CardThemeContext = React.createContext<GameSettingsCardTheme>('classic');
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'auto' | 'hand' | 'bank';
 
@@ -45,100 +49,149 @@ export const CardOrnament: React.FC<{ className?: string }> = ({ className = '' 
 );
 
 /**
- * Official card back (cropped from the supplied design sheet, left/white half)
- * with the flowing shapes and logo exactly as printed for the physical deck.
+ * Card back skins. The front face is always the official printed design.
+ * - classic: official clean white back (card-back-clean.jpg)
+ * - modern: official teal variant (right half of the supplied design sheet)
+ * - cosmic: CSS aurora/stars skin using the official logo (no official cosmic artwork exists)
  */
-export const CardBackArt: React.FC = () => (
-  <div className="absolute inset-0 bg-white" aria-hidden="true">
-    <div
-      className="absolute inset-0 bg-no-repeat"
-      style={{
-        backgroundImage: 'url(/assets/cards/card-back-official.jpeg)',
-        backgroundSize: '200% 100%',
-        backgroundPosition: 'left center',
-      }}
-    />
-  </div>
-);
+export const CardBackArt: React.FC<{ theme?: GameSettingsCardTheme }> = ({ theme }) => {
+  const ctxTheme = React.useContext(CardThemeContext);
+  const active = theme || ctxTheme;
+  if (active === 'modern') {
+    return (
+      <div className="absolute inset-0 bg-[#0f5f68]" aria-hidden="true" data-card-back="modern">
+        <div
+          className="absolute inset-0 bg-no-repeat"
+          style={{
+            backgroundImage: 'url(/assets/cards/card-back-official.jpeg)',
+            backgroundSize: '200% 100%',
+            backgroundPosition: 'right center',
+          }}
+        />
+      </div>
+    );
+  }
+  if (active === 'cosmic') {
+    return (
+      <div className="absolute inset-0 card-back-cosmic overflow-hidden" aria-hidden="true" data-card-back="cosmic">
+        <span className="absolute top-[12%] right-[14%] w-1.5 h-1.5 rounded-full bg-white/90" />
+        <span className="absolute top-[22%] left-[16%] w-1 h-1 rounded-full bg-[#fde68a]" />
+        <span className="absolute bottom-[24%] right-[20%] w-1 h-1 rounded-full bg-white/80" />
+        <span className="absolute bottom-[14%] left-[26%] w-1.5 h-1.5 rounded-full bg-[#f0abfc]" />
+        <span className="absolute top-[46%] left-[8%] w-1 h-1 rounded-full bg-white/70" />
+        <img
+          src={LOGO_SRC}
+          alt=""
+          draggable={false}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[62%] object-contain drop-shadow-[0_0_12px_rgba(196,181,253,0.55)]"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="absolute inset-0 bg-white" aria-hidden="true" data-card-back="classic">
+      <img
+        src="/assets/cards/card-back-clean.jpg"
+        alt=""
+        draggable={false}
+        className="w-full h-full object-cover select-none pointer-events-none"
+      />
+    </div>
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* Shape glyphs                                                        */
 /* ------------------------------------------------------------------ */
 
 export const ShapeGlyph: React.FC<{ shape: ShapeType; className?: string }> = ({ shape, className = '' }) => {
+  const uid = React.useId().replace(/:/g, '');
+  const gId = (prefix: string) => `${prefix}_${uid}`;
+
   switch (shape) {
-    case 'small_triangle':
+    case 'small_triangle': {
+      const id = gId('gTriS');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <linearGradient id="gTriS" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#f05252" />
               <stop offset="100%" stopColor="#d32323" />
             </linearGradient>
           </defs>
-          <polygon points="50,20 84,82 16,82" fill="url(#gTriS)" stroke="#c81e1e" strokeWidth="9" strokeLinejoin="round" />
+          <polygon points="50,20 84,82 16,82" fill={`url(#${id})`} stroke="#c81e1e" strokeWidth="9" strokeLinejoin="round" />
         </svg>
       );
-    case 'big_triangle':
+    }
+    case 'big_triangle': {
+      const id = gId('gTriB');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <linearGradient id="gTriB" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#e04343" />
               <stop offset="100%" stopColor="#b91c1c" />
             </linearGradient>
           </defs>
-          <polygon points="50,8 95,90 5,90" fill="url(#gTriB)" stroke="#991b1b" strokeWidth="10" strokeLinejoin="round" />
+          <polygon points="50,8 95,90 5,90" fill={`url(#${id})`} stroke="#991b1b" strokeWidth="10" strokeLinejoin="round" />
         </svg>
       );
-    case 'small_circle':
+    }
+    case 'small_circle': {
+      const id = gId('gCirS');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <radialGradient id="gCirS" cx="38%" cy="32%" r="75%">
+            <radialGradient id={id} cx="38%" cy="32%" r="75%">
               <stop offset="0%" stopColor="#ffd24a" />
               <stop offset="100%" stopColor="#f5a623" />
             </radialGradient>
           </defs>
-          <circle cx="50" cy="50" r="33" fill="url(#gCirS)" stroke="#e08e0b" strokeWidth="4" />
+          <circle cx="50" cy="50" r="33" fill={`url(#${id})`} stroke="#e08e0b" strokeWidth="4" />
         </svg>
       );
-    case 'big_circle':
+    }
+    case 'big_circle': {
+      const id = gId('gCirB');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <radialGradient id="gCirB" cx="38%" cy="30%" r="78%">
+            <radialGradient id={id} cx="38%" cy="30%" r="78%">
               <stop offset="0%" stopColor="#ffcf3f" />
               <stop offset="100%" stopColor="#f09a0e" />
             </radialGradient>
           </defs>
-          <circle cx="50" cy="50" r="44" fill="url(#gCirB)" stroke="#d97706" strokeWidth="4" />
+          <circle cx="50" cy="50" r="44" fill={`url(#${id})`} stroke="#d97706" strokeWidth="4" />
         </svg>
       );
-    case 'square':
+    }
+    case 'square': {
+      const id = gId('gSq');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <linearGradient id="gSq" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#6b96f0" />
               <stop offset="100%" stopColor="#4169d8" />
             </linearGradient>
           </defs>
-          <rect x="22" y="22" width="56" height="56" rx="13" fill="url(#gSq)" stroke="#3557bc" strokeWidth="4" />
+          <rect x="22" y="22" width="56" height="56" rx="13" fill={`url(#${id})`} stroke="#3557bc" strokeWidth="4" />
         </svg>
       );
-    case 'king':
+    }
+    case 'king': {
+      const id = gId('gKing');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <linearGradient id="gKing" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#fde68a" />
               <stop offset="45%" stopColor="#f5b324" />
               <stop offset="100%" stopColor="#d97706" />
             </linearGradient>
           </defs>
           <ellipse cx="50" cy="76" rx="32" ry="7" fill="#6d28d9" opacity="0.14" />
-          <path d="M20 70 L14 32 L34 46 L50 18 L66 46 L86 32 L80 70 Z" fill="url(#gKing)" stroke="#b45309" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M20 70 L14 32 L34 46 L50 18 L66 46 L86 32 L80 70 Z" fill={`url(#${id})`} stroke="#b45309" strokeWidth="4" strokeLinejoin="round" />
           <rect x="21" y="68" width="58" height="10" rx="5" fill="#f5b324" stroke="#b45309" strokeWidth="3.5" />
           <circle cx="50" cy="14" r="5" fill="#d9368f" stroke="#9d174d" strokeWidth="2" />
           <circle cx="14" cy="30" r="4" fill="#6d28d9" />
@@ -147,22 +200,26 @@ export const ShapeGlyph: React.FC<{ shape: ShapeType; className?: string }> = ({
           <circle cx="64" cy="58" r="3.4" fill="#0ea5a5" />
         </svg>
       );
-    case 'wazir':
+    }
+    case 'wazir': {
+      const id = gId('gWazir');
       return (
         <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
           <defs>
-            <linearGradient id="gWazir" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#c084fc" />
-              <stop offset="100%" stopColor="#6d28d9" />
+            <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#e2e8f0" />
+              <stop offset="50%" stopColor="#cbd5e1" />
+              <stop offset="100%" stopColor="#64748b" />
             </linearGradient>
           </defs>
-          <ellipse cx="50" cy="78" rx="30" ry="6.5" fill="#6d28d9" opacity="0.14" />
-          <path d="M50 14 L78 32 L82 60 L50 86 L18 60 L22 32 Z" fill="url(#gWazir)" stroke="#4c1d95" strokeWidth="4" strokeLinejoin="round" />
-          <path d="M50 28 L64 43 L50 62 L36 43 Z" fill="#fde68a" stroke="#b45309" strokeWidth="3" strokeLinejoin="round" />
-          <circle cx="50" cy="43" r="4.5" fill="#d9368f" />
-          <path d="M24 66 C20 70 18 74 18 78 M76 66 C80 70 82 74 82 78" stroke="#0ea5a5" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+          <ellipse cx="50" cy="78" rx="30" ry="6.5" fill="#64748b" opacity="0.16" />
+          <path d="M50 14 L78 32 L82 60 L50 86 L18 60 L22 32 Z" fill={`url(#${id})`} stroke="#475569" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M50 28 L64 43 L50 62 L36 43 Z" fill="#f8fafc" stroke="#64748b" strokeWidth="3" strokeLinejoin="round" />
+          <circle cx="50" cy="43" r="4.5" fill="#0ea5a5" />
+          <path d="M24 66 C20 70 18 74 18 78 M76 66 C80 70 82 74 82 78" stroke="#94a3b8" strokeWidth="3.5" strokeLinecap="round" fill="none" />
         </svg>
       );
+    }
     default:
       return null;
   }
@@ -205,6 +262,7 @@ export const WordCardView: React.FC<WordCardViewProps> = ({
 }) => {
   const hidden = !!card.hidden;
   const interactive = !disabled && !!onClick;
+  const officialImage = hidden ? null : getOfficialWordImage(card.text);
   return (
     <motion.button
       type="button"
@@ -212,17 +270,25 @@ export const WordCardView: React.FC<WordCardViewProps> = ({
       onClick={interactive ? onClick : undefined}
       disabled={disabled}
       aria-label={hidden ? 'بطاقة كلمة مخفية' : `كلمة: ${card.text}`}
-      className={`playing-card ${WIDTH_CLASS[size]} text-right ${isSelected ? 'playing-card--selected' : ''} ${
+      className={`playing-card ${WIDTH_CLASS[size]} text-right ${officialImage ? 'official-card' : ''} ${isSelected ? 'playing-card--selected' : ''} ${
         isTargetable && !disabled ? 'playing-card--playable cursor-pointer' : ''
       } ${disabled ? 'playing-card--disabled' : ''} ${mismatch ? 'playing-card--mismatch' : ''} ${className}`}
     >
       {hidden ? (
         <CardBackArt />
+      ) : officialImage ? (
+        <img
+          src={officialImage}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="official-card-face select-none pointer-events-none"
+        />
       ) : (
         <>
           <span className="playing-card__frame" />
           <img
-            src={LOGO_SRC}
+            src={LOGO_SMALL_SRC}
             alt=""
             aria-hidden="true"
             draggable={false}
@@ -230,8 +296,9 @@ export const WordCardView: React.FC<WordCardViewProps> = ({
           />
           <div className="absolute inset-[10%_8%_7%_8%] flex flex-col items-center justify-center text-center">
             <span
-              className="font-black text-[#28306b] w-full"
+              className="font-black w-full"
               style={{
+                color: '#0f7f95',
                 fontSize: wordFontSize(card.text),
                 lineHeight: 1.45,
                 wordBreak: 'break-word',
@@ -241,7 +308,7 @@ export const WordCardView: React.FC<WordCardViewProps> = ({
               {card.text}
             </span>
             {showCategoryHint && card.subText && (
-              <span className="mt-1 text-[clamp(7px,4.2cqw,11px)] font-bold text-[#7c6aa8] leading-tight">
+              <span className="mt-1 text-[clamp(7px,4.2cqw,11px)] font-bold text-[#0d7488] leading-tight">
                 {card.subText}
               </span>
             )}
@@ -272,8 +339,19 @@ const SHAPE_LABEL: Record<ShapeType, string> = {
   small_circle: 'فعل',
   big_circle: 'جملة فعلية',
   square: 'حرف',
-  king: 'المَلِك',
-  wazir: 'الوَزِير',
+  king: 'جوكر ذهبي (ملك)',
+  wazir: 'جوكر فضي (وزير)',
+};
+
+/** Extra shape+text markers shown only when color-blind mode is enabled (never rely on color alone). */
+export const CB_MARKER: Record<ShapeType, string> = {
+  small_triangle: '▲ اسم',
+  big_triangle: '▲▲ جملة',
+  small_circle: '● فعل',
+  big_circle: '●● جملة',
+  square: '■ حرف',
+  king: '★ ملك',
+  wazir: '◆ وزير',
 };
 
 export const ShapeCardView: React.FC<ShapeCardViewProps> = ({
@@ -288,6 +366,7 @@ export const ShapeCardView: React.FC<ShapeCardViewProps> = ({
   const isJoker = card.shape === 'king' || card.shape === 'wazir';
   const label = SHAPE_LABEL[card.shape] || card.label;
   const interactive = !disabled && !!onClick;
+  const officialImage = getOfficialShapeImage(card.shape);
   return (
     <motion.button
       type="button"
@@ -296,61 +375,46 @@ export const ShapeCardView: React.FC<ShapeCardViewProps> = ({
       disabled={disabled}
       aria-label={`بطاقة شكل: ${label}${card.bonusPoints ? `، ${card.bonusPoints} نقاط إضافية` : ''}`}
       aria-pressed={isSelected}
-      className={`playing-card ${WIDTH_CLASS[size]} ${isSelected ? 'playing-card--selected' : ''} ${
+      data-shape={card.shape}
+      className={`playing-card ${officialImage ? 'official-card' : ''} ${WIDTH_CLASS[size]} ${isSelected ? 'playing-card--selected' : ''} ${
         isPlayable && !disabled ? 'playing-card--playable cursor-pointer' : ''
       } ${disabled ? 'playing-card--disabled' : ''} ${className}`}
     >
-      <span className="playing-card__frame" />
-      <img
-        src={LOGO_SRC}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        className="absolute top-[5%] right-[5.5%] w-[22%] object-contain z-10 select-none pointer-events-none"
-      />
-
-      {/* King uses pips (top-left) */}
-      {card.shape === 'king' && (
-        <div className="absolute top-[8%] left-[8%] z-10 flex items-center gap-0.5" aria-hidden="true">
-          {[0, 1].map((i) => (
-            <span
-              key={i}
-              className="block rounded-full bg-[#f5b324] border border-[#b45309]"
-              style={{ width: 'clamp(5px, 4.5cqw, 9px)', height: 'clamp(5px, 4.5cqw, 9px)', opacity: i < (card.usesLeft ?? 2) ? 1 : 0.25 }}
-            />
-          ))}
-        </div>
-      )}
-
-      <div className="absolute inset-[11%_9%_8%_9%] flex flex-col items-center justify-center text-center">
-        <ShapeGlyph
-          shape={card.shape}
-          className={`shrink-0 ${isJoker ? 'w-[48%]' : 'w-[56%]'} max-h-[52%] drop-shadow-sm`}
+      {officialImage ? (
+        <img
+          src={officialImage}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="official-card-face select-none pointer-events-none"
         />
-        <span
-          className="font-black text-[#28306b] mt-[4%] leading-tight whitespace-nowrap"
-          style={{ fontSize: card.shape === 'big_triangle' || card.shape === 'big_circle' ? 'clamp(10px, 8.2cqw, 18px)' : 'clamp(11px, 10.5cqw, 22px)' }}
-        >
-          {label}
-        </span>
-        {isJoker ? (
-          <span
-            className="mt-[3%] rounded-full bg-[#fef3c7] text-[#92400e] font-extrabold border border-[#fcd34d] whitespace-nowrap"
-            style={{ fontSize: 'clamp(7px, 5cqw, 11px)', padding: '1px 7px' }}
-          >
-            {card.shape === 'king'
-              ? (card.usesLeft === 1 ? '+2 • استخدام أخير' : '+2 • استخدامان')
-              : '+2 نقطة'}
-          </span>
-        ) : (
-          <span
-            className="mt-[2%] text-[#8b80a3] font-bold"
-            style={{ fontSize: 'clamp(6px, 4.6cqw, 10px)' }}
-          >
-            بطاقة شكل
-          </span>
-        )}
-      </div>
+      ) : (
+        <>
+          <span className="playing-card__frame" />
+          <img
+            src={LOGO_SMALL_SRC}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="absolute top-[5%] right-[5.5%] w-[22%] object-contain z-10 select-none pointer-events-none"
+          />
+          <div className="absolute inset-[11%_9%_8%_9%] flex flex-col items-center justify-center text-center">
+            <ShapeGlyph shape={card.shape} className={`shrink-0 ${isJoker ? 'w-[48%]' : 'w-[56%]'} max-h-[52%] drop-shadow-sm`} />
+            <span
+              className="font-black text-[#28306b] mt-[4%] leading-tight whitespace-nowrap"
+              style={{ fontSize: card.shape === 'big_triangle' || card.shape === 'big_circle' ? 'clamp(10px, 8.2cqw, 18px)' : 'clamp(11px, 10.5cqw, 22px)' }}
+            >
+              {label}
+            </span>
+            <span className="mt-[2%] text-[#8b80a3] font-bold" style={{ fontSize: 'clamp(6px, 4.6cqw, 10px)' }}>
+              بطاقة شكل
+            </span>
+          </div>
+        </>
+      )}
+      <span className={`card-cb-marker ${card.shape === 'king' ? 'top-[22%]' : 'top-[8%]'}`} aria-hidden="true">
+        {CB_MARKER[card.shape]}
+      </span>
     </motion.button>
   );
 };
@@ -359,13 +423,15 @@ export const ShapeCardView: React.FC<ShapeCardViewProps> = ({
 /* Card back + bank deck                                               */
 /* ------------------------------------------------------------------ */
 
-export const CardBackView: React.FC<{ size?: CardSize; className?: string; children?: React.ReactNode }> = ({
-  size = 'md',
-  className = '',
-  children,
-}) => (
-  <div className={`playing-card ${WIDTH_CLASS[size]} ${className}`}>
-    <CardBackArt />
+export const CardBackView: React.FC<{
+  size?: CardSize;
+  className?: string;
+  children?: React.ReactNode;
+  themeOverride?: GameSettingsCardTheme;
+  label?: string;
+}> = ({ size = 'md', className = '', children, themeOverride, label }) => (
+  <div className={`playing-card ${WIDTH_CLASS[size]} ${className}`} role={label ? 'img' : undefined} aria-label={label}>
+    <CardBackArt theme={themeOverride} />
     {children}
   </div>
 );

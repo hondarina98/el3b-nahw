@@ -82,10 +82,10 @@ export const ExplanationModal: React.FC<ExplanationModalProps> = ({ isOpen, onCl
               <ol className="space-y-2 text-xs sm:text-sm font-semibold text-[#4b3f68] leading-relaxed list-decimal pr-5">
                 <li>تظهر <strong>8 بطاقات كلمات وجمل</strong> على الأرض، و4 بطاقات أشكال في يدك.</li>
                 <li>اختر بطاقة شكل من يدك ثم انقر الكلمة التي يطابق شكلها نوعها النحوي.</li>
-                <li>المطابقة الصحيحة تمنحك <strong>+1 نقطة</strong> (والبطاقات الخاصة أكثر)، وتبقى الخانة فارغة.</li>
-                <li>إذا أفرغت الأرض كلها تنزل دفعة جديدة من 8 بطاقات من بنك الكلمات.</li>
-                <li>لا يمكنك السحب من بنك الأشكال إذا كانت لديك بطاقة مطابقة على الأرض (استثناء: يمكنك الاحتفاظ بالملك والسحب بدلاً من لعبه).</li>
-                <li>عند إفراغ يدك تسحب 4 بطاقات جديدة، وإذا نفد بنك الأشكال وأنهيت بطاقاتك أولاً تفوز فوراً. وإذا نفدت الأرض وبنك الكلمات تُقارن النقاط.</li>
+                <li>المطابقة الصحيحة تضيف الكارت إلى كروت الكلمات المحصودة، وتُحسب النقاط في نهاية المباراة (كلمة = نقطة).</li>
+                <li>إذا أفرغت الأرض كلها تنزل دفعة جديدة من 8 بطاقات كلمات؛ الكلمات والجمل <strong>تتدفق بلا توقف</strong> ولا تتكرر حتى تُستهلك كل البطاقات المتاحة.</li>
+                <li>إذا لم يكن في يدك أي شكل مطابق على الأرض تسحب بطاقة واحدة من بنك الأشكال؛ إن طابقت الأرض تلعبها، وإلا ينتقل الدور. (الجوكر يطابق أي كارت، فلا تسحب وهو في يدك).</li>
+                <li>عند إفراغ يدك تسحب 4 بطاقات جديدة. تنتهي المباراة عند نفاد بنك الأشكال وتعذّر اللعب، وتُحسب النقاط: الجوكر الذهبي بكلمتين (+2) وكل جوكر فضي بكلمة (+1). عند تعادل النقاط يفوز صاحب أشكال اليد الأقل، وإن تساوى العدد فالنتيجة تعادل.</li>
               </ol>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -138,24 +138,25 @@ export const ExplanationModal: React.FC<ExplanationModalProps> = ({ isOpen, onCl
         {tab === 'special' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-3xl border-2 border-[#fde68a] bg-[#fffbeb] p-4 space-y-3">
-              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#78350f]"><Crown size={20} /> المَلِك</div>
+              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#78350f]"><Crown size={20} /> الجوكر الذهبي (الملك)</div>
               <ul className="text-xs sm:text-sm font-semibold text-[#78350f] leading-relaxed space-y-1.5 list-disc pr-4">
                 <li>بطاقة واحدة فقط في بنك الأشكال لكل مباراة.</li>
-                <li>لها استخدامان: بعد الاستخدام الأول تبقى في يدك مع استخدام أخير.</li>
-                <li>تطابق أي كلمة أو جملة وتمنح <strong>+2 نقطة</strong> في كل استخدام (ومعها نقطة الكلمة = 3).</li>
-                <li>يمكنك الاحتفاظ بها والسحب من البنك إذا لم يكن لديك شكل عادي مطابق.</li>
+                <li>يقوم مقام أي شكل مرة واحدة، ثم يُحتفظ به ضمن كروت الكلمات.</li>
+                <li>يُحتسب في نهاية المباراة <strong>بكلمتين (+2)</strong>.</li>
+                <li>حامل الجوكر لديه بطاقة مطابقة دائماً، فلا يسحب من البنك وهو في يده.</li>
               </ul>
             </div>
             <div className="rounded-3xl border-2 border-[#ddd6fe] bg-[#f5f3ff] p-4 space-y-3">
-              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#4c1d95]"><span className="text-xl">📜</span> الوَزِير</div>
+              <div className="flex items-center gap-2 font-display text-lg font-extrabold text-[#4c1d95]"><span className="text-xl">🪙</span> الجوكران الفضيان (الوزير)</div>
               <ul className="text-xs sm:text-sm font-semibold text-[#4c1d95] leading-relaxed space-y-1.5 list-disc pr-4">
                 <li>بطاقتان في بنك الأشكال لكل مباراة.</li>
-                <li>تطابق أي كلمة أو جملة وتمنح <strong>+2 نقطة</strong> إضافية.</li>
-                <li>تُحسب النقاط على الخادم، وأي إعادة إرسال لنفس الحركة لا تكرر النقاط.</li>
+                <li>كل جوكر فضي يطابق أي شكل مرة واحدة، ثم يُحتفظ به ضمن كروت الكلمات.</li>
+                <li>يُحتسب كل منهما في نهاية المباراة <strong>بكلمة واحدة (+1)</strong>.</li>
+                <li>عند تعادل النقاط يفوز اللاعب الذي بقي في يده عدد أقل من بطاقات الأشكال؛ وإن تساوى العدد فالنتيجة تعادل.</li>
               </ul>
             </div>
             <div className="sm:col-span-2 rounded-2xl border border-[#eee5f8] bg-[#faf7ff] p-3 text-[11px] font-bold text-[#6e6483] leading-relaxed">
-              ملاحظة: في «وضع الخبراء» تُستبعد بطاقتا الملك والوزير من البنك، وتُطابق الأنواع الخمسة فقط.
+              ملاحظة: في «وضع الخبراء» تُستبعد البطاقات الخاصة (الجوكر الذهبي والفضيان) من البنك، وتُطابق الأنواع الخمسة فقط. النقاط كلها تُحسب على الخادم ولا تتكرر بإعادة إرسال الحركة.
             </div>
           </div>
         )}
@@ -183,7 +184,7 @@ export const ExplanationModal: React.FC<ExplanationModalProps> = ({ isOpen, onCl
                 { t: 'تدريب موجّه', d: 'بلا طاقة ولا مهلة، مع تلميحات، ويمكن التركيز على نوع نحوي واحد.' },
                 { t: 'ضد البوت', d: 'أربعة مستويات: سهل، متوسط، صعب، أسطوري. اختر حجم البطاقات والميزات الخاصة.' },
                 { t: 'مباراة خاطفة', d: '15 ثانية للدور و20 بطاقة كلمة — سرعة وتركيز.' },
-                { t: 'وضع الخبراء', d: 'بدون الملك والوزير؛ تحدي مطابقة الأنواع الخالص.' },
+                { t: 'وضع الخبراء', d: 'بدون الجوكر الذهبي والفضيين؛ تحدي مطابقة الأنواع الخالص.' },
                 { t: 'أونلاين', d: 'ضد لاعب حقيقي: غرف خاصة برمز أو بحث تلقائي. يُفتح عند المستوى 7 ويتحقق الخادم من ذلك.' },
               ].map((m) => (
                 <div key={m.t} className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3.5">

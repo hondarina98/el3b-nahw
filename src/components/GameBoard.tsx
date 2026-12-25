@@ -7,7 +7,7 @@
  * component renders the viewer-centric snapshot and sends idempotent moves.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Profiler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Settings,
@@ -43,6 +43,8 @@ import {
 import { shapeForCategory, categoryLabel } from '../game/helpers';
 import { WordCardView, ShapeCardView, CardBackView, ShapeGlyph, CardBankDeckView } from './CardViews';
 import { ParticleExplosion, ParticleEffectEvent, FlyingCardEvent } from './ParticleExplosion';
+import { TurnTimer, BombBanner, FogCountdownBanner } from './GameTimers';
+import { CharacterAvatar } from './CharacterAvatar';
 import { BrandLogo, Spinner } from './ui/Primitives';
 import { soundManager } from '../utils/sound';
 import { triggerHaptic } from '../utils/haptics';
@@ -85,6 +87,16 @@ interface ToastState {
   id: number;
   text: string;
   type: 'success' | 'error' | 'info';
+}
+
+/** Records real commits of the board + hand subtree so tests can prove timers don't re-render it. */
+function onBoardBodyRender(id: string, phase: 'mount' | 'update' | 'nested-update', actualDuration: number, baseDuration: number) {
+  if (typeof window === 'undefined') return;
+  const w = window as any;
+  if (!w.__EL3AB_BOARD_PROFILE__) w.__EL3AB_BOARD_PROFILE__ = { commits: [] as any[] };
+  const store = w.__EL3AB_BOARD_PROFILE__;
+  store.commits.push({ id, phase, actualDuration, baseDuration, at: performance.now() });
+  if (store.commits.length > 300) store.commits.splice(0, store.commits.length - 300);
 }
 
 const FEATURE_LABEL: Record<string, string> = {
@@ -135,8 +147,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [shakeSlot, setShakeSlot] = useState<number | null>(null);
-  const [now, setNow] = useState<number>(Date.now());
   const [turnDeadline, setTurnDeadline] = useState<number>(0);
+  const [fogExpired, setFogExpired] = useState(false);
+  const [revealVersion, setRevealVersion] = useState(0);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedAtRef = useRef<number>(0);
@@ -156,7 +169,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const mySideInternal: 'player' | 'opponent' = onlineRole === 'guest' ? 'opponent' : 'player';
   const matchStartRef = useRef<number>(Date.now());
   const timeoutSentRef = useRef(false);
-  const bombTickRef = useRef<string | null>(null);
   const pollBusyRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerAvatarRef = useRef<HTMLDivElement>(null);
@@ -184,12 +196,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     };
   }, []);
 
+  // Clock ticks live inside TurnTimer / BombBanner / FogCountdownBanner, so GameBoard
+  // no longer re-renders every 250ms. Fog reveal state is event-driven:
+  // (1) when a snapshot arrives, (2) once when FogCountdownBanner reaches the reveal time.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
+    const until = snapshot?.fogRevealUntil || 0;
+    if (!snapshot || snapshot.feature !== 'fog' || !until) {
+      setFogExpired(false);
+      return;
+    }
+    setFogExpired(Date.now() + clockOffsetRef.current >= until);
+  }, [snapshot?.id, snapshot?.round, snapshot?.feature, snapshot?.fogRevealUntil]);
 
-  const effectiveNow = now + clockOffsetRef.current;
+  // When a fog mistake reveals a card for 2 seconds, schedule ONE re-render when it re-hides.
+  useEffect(() => {
+    const revealed = snapshot?.revealed;
+    if (!revealed) return;
+    const delay = Math.max(0, revealed.until - (Date.now() + clockOffsetRef.current)) + 80;
+    const timer = setTimeout(() => setRevealVersion((v) => v + 1), delay);
+    return () => clearTimeout(timer);
+  }, [snapshot?.revealed?.until, snapshot?.revealed?.slotIndex]);
 
   const triggerMergeEffect = useCallback(
     (shape: { color?: string; label?: string; shape?: string; bonusPoints?: number }, wordText: string, isMe: boolean, slotIndex?: number) => {
@@ -310,8 +336,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             const isKing = myMove.shape === 'king';
             showToast(
               isKing
-                ? `👑 ${myMove.shapeLabel}: +2 نقطة! ${(next.me.hand.find((c) => c.shape === 'king')?.usesLeft ?? 0) > 0 ? 'تبقى لك استخدام أخير.' : 'استُهلكت البطاقة.'}`
-                : `📜 ${myMove.shapeLabel}: +2 نقطة إضافية!`,
+                ? `👑 الجوكر الذهبي: يُحسب بكلمتين (+2) في نهاية المباراة!`
+                : `🪙 الجوكر الفضي: يُحسب بكلمة واحدة (+1) في نهاية المباراة!`,
               'success'
             );
           } else {
@@ -573,14 +599,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot?.version, snapshot?.turn, snapshot?.status, snapshot?.cfg.turnSeconds, snapshot?.duel?.active]);
 
-  // Timeout -> ask the server to pass the turn.
-  useEffect(() => {
-    if (!snapshot || snapshot.status !== 'playing' || snapshot.turn !== 'me' || !turnDeadline || snapshot.duel || paused) return;
-    if (Date.now() >= turnDeadline && !timeoutSentRef.current && !pending) {
-      timeoutSentRef.current = true;
-      sendMove({ type: 'timeout' }, { silent: true });
-    }
-  }, [now, turnDeadline, snapshot, pending, paused, sendMove]);
+  // Timeout (called once by the isolated TurnTimer when the visible clock reaches zero).
+  const handleTurnTimeout = useCallback(() => {
+    if (timeoutSentRef.current) return;
+    timeoutSentRef.current = true;
+    sendMove({ type: 'timeout' }, { silent: true });
+  }, [sendMove]);
 
   const togglePause = () => {
     if (onlineRoomCode) return;
@@ -600,19 +624,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       soundManager.playCardSelect();
     }
   };
-
-  // Ticking bomb: when the server-side deadline passes, ask the server to resolve it.
-  useEffect(() => {
-    const bomb = snapshot?.bomb;
-    if (!bomb || snapshot?.status !== 'playing') return;
-    if (effectiveNow >= bomb.expiresAt) {
-      const key = `${matchId}:${bomb.expiresAt}`;
-      if (bombTickRef.current !== key) {
-        bombTickRef.current = key;
-        sendMove({ type: 'tick' }, { silent: true, silentError: true });
-      }
-    }
-  }, [effectiveNow, snapshot?.bomb, snapshot?.status, matchId, sendMove]);
 
   // Clear selection when hand changes / turn ends.
   useEffect(() => {
@@ -646,7 +657,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     }
     if (!snapshot.canDraw) {
       soundManager.playMatchError();
-      showToast('لديك بطاقة شكل مطابقة على الأرض؛ العب بها أولاً. يُسمح بالسحب فقط عند عدم وجود بديل (أو للاحتفاظ بالملك).', 'info');
+      showToast('لديك بطاقة شكل مطابقة على الأرض؛ العب بها أولاً. لا يُسمح بالسحب إلا عند عدم وجود أي بطاقة مطابقة في يدك (الجوكر يطابق أي كارت).', 'info');
       return;
     }
     soundManager.playCardDraw();
@@ -675,19 +686,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   /* ------------------------- Derived render data ------------------------- */
 
   const activeSlotWords = useMemo(() => snapshot?.boardSlots.filter(Boolean).length || 0, [snapshot?.boardSlots]);
+  const serverNow = () => Date.now() + clockOffsetRef.current;
   const isFogFeature = snapshot?.feature === 'fog';
-  const fogActive = !!snapshot && isFogFeature && snapshot.fogRevealUntil > 0 && effectiveNow >= snapshot.fogRevealUntil;
-  const fogCountdown = snapshot && isFogFeature ? Math.max(0, Math.ceil((snapshot.fogRevealUntil - effectiveNow) / 1000)) : 0;
-  const revealedSlot = snapshot?.revealed && effectiveNow < snapshot.revealed.until ? snapshot.revealed.slotIndex : null;
+  const fogActive = !!snapshot && isFogFeature && snapshot.fogRevealUntil > 0 && (fogExpired || serverNow() >= snapshot.fogRevealUntil);
+  // revealVersion is intentionally read here so the single expiry timer re-renders the board once.
+  const revealedSlot =
+    revealVersion >= 0 && snapshot?.revealed && serverNow() < snapshot.revealed.until ? snapshot.revealed.slotIndex : null;
   const turnSeconds = snapshot?.cfg.turnSeconds || 0;
-  const turnRemaining = turnDeadline ? Math.max(0, Math.ceil((turnDeadline - Date.now()) / 1000)) : 0;
-  const timerPercent = turnSeconds > 0 && turnDeadline ? Math.max(0, Math.min(100, (turnRemaining / turnSeconds) * 100)) : 100;
-  const bombRemaining = snapshot?.bomb ? Math.max(0, Math.ceil((snapshot.bomb.expiresAt - effectiveNow) / 1000)) : 0;
   const canInteract = !!snapshot && snapshot.status === 'playing' && snapshot.turn === 'me' && !pending && !snapshot.duel && !paused;
   const myTurn = snapshot?.turn === 'me';
   const selectedShape = snapshot?.me.hand.find((c) => c.id === selectedShapeId) || null;
-  const hasKing = !!snapshot?.me.hand.some((c) => c.shape === 'king');
-  const kingPreserveDraw = !!snapshot?.canDraw && hasKing;
 
   /* ------------------------- Start / error screens ------------------------- */
 
@@ -725,7 +733,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   return (
     <div dir="rtl" className="game-bg min-h-[100dvh] w-full flex flex-col text-[#2b1b4f] select-none">
-      <ParticleExplosion events={particleEvents} flyingCards={flyingCards} />
+      <ParticleExplosion events={particleEvents} flyingCards={flyingCards} reduceMotion={!!settings.reduceMotion} />
 
       {/* Toast */}
       <div className="fixed top-[4.6rem] inset-x-0 z-[80] flex justify-center px-3 pointer-events-none">
@@ -887,30 +895,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
           {/* Center: turn, round, timer */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="hidden min-[400px]:flex flex-col items-center">
-              <div className="relative w-11 h-11 flex items-center justify-center">
-                <svg className="w-11 h-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
-                  <circle cx="22" cy="22" r="18" stroke="#efe7f8" strokeWidth="4.5" fill="none" />
-                  {turnSeconds > 0 && myTurn && (
-                    <circle
-                      cx="22"
-                      cy="22"
-                      r="18"
-                      stroke={timerPercent < 30 ? '#dc2626' : '#0ea5a5'}
-                      strokeWidth="4.5"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeDasharray={113}
-                      strokeDashoffset={113 - (113 * timerPercent) / 100}
-                      style={{ transition: 'stroke-dashoffset 0.3s linear' }}
-                    />
-                  )}
-                </svg>
-                <span className="absolute text-[11px] font-black text-[#2b1b4f]">
-                  {turnSeconds > 0 && myTurn ? `${turnRemaining}` : myTurn ? '∞' : '…'}
-                </span>
-              </div>
-            </div>
+            <TurnTimer
+              deadline={turnDeadline > 0 ? turnDeadline : null}
+              totalSeconds={turnSeconds}
+              active={myTurn && snapshot.status === 'playing'}
+              paused={paused}
+              duelActive={!!snapshot.duel}
+              onTimeout={handleTurnTimeout}
+            />
             <div className="text-center min-w-0">
               <div className={`text-[13px] sm:text-sm font-black leading-tight ${myTurn ? 'text-[#0b8484]' : 'text-[#8a6a1f]'}`}>
                 {snapshot.status === 'finished' ? 'انتهت المباراة' : myTurn ? (snapshot.duel ? '⚡ حسم المبارزة' : 'دورك الآن') : `دور ${opponentTitle}`}
@@ -938,11 +930,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </div>
             </div>
             <div ref={opponentAvatarRef} className="w-10 h-10 rounded-2xl bg-[#d9f5f3] border-2 border-[#7dd3d3] flex items-center justify-center text-xl shrink-0 overflow-hidden">
-              {opponentInfo?.customAvatarUrl ? (
-                <img src={opponentInfo.customAvatarUrl} alt={opponentTitle} className="w-full h-full object-cover" />
-              ) : (
-                <span>{opponentAvatar}</span>
-              )}
+              <CharacterAvatar
+                avatar={opponentAvatar}
+                customAvatarUrl={opponentInfo?.customAvatarUrl}
+                name={opponentTitle}
+                className="w-full h-full"
+                imgClassName="w-[92%] h-[92%] object-contain"
+              />
             </div>
             <div className="sm:hidden text-right max-[350px]:hidden">
               <div className="text-[11px] font-black leading-tight">{snapshot.opponent.score} نقطة</div>
@@ -952,33 +946,27 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
       </header>
 
-      {/* Bomb banner */}
-      {snapshot.bomb && snapshot.status === 'playing' && (
-        <div className={`px-3 py-2 border-b-2 flex items-center justify-between gap-2 flex-wrap ${bombRemaining <= 4 ? 'bg-[#dc2626] border-[#991b1b] text-white' : 'bg-[#fff1f2] border-[#fecdd3] text-[#9f1239]'}`}>
-          <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
-            <Bomb size={18} className={bombRemaining <= 4 ? 'animate-bounce' : ''} />
-            <span>
-              القنبلة الموقوتة: {bombRemaining} ث • بيد {snapshot.bomb.holder === 'me' ? 'أنت' : opponentTitle}
-            </span>
-          </div>
-          {snapshot.bomb.holder === 'me' && canInteract && (
-            <button
-              type="button"
-              onClick={handlePassBomb}
-              className="btn btn-sm bg-[#f5b324] text-[#2b1b4f] border-[#d9970f] shadow-none hover:bg-[#fbbf3c]"
-            >
-              مرّرها للخصم (5 ث) ←
-            </button>
-          )}
-        </div>
+      {/* Bomb banner — isolated ticker so it never re-renders the board */}
+      {snapshot.status === 'playing' && (
+        <BombBanner
+          bomb={snapshot.bomb}
+          offsetMs={clockOffsetRef.current}
+          opponentTitle={opponentTitle}
+          canPass={canInteract}
+          onPass={handlePassBomb}
+          onExpire={() => sendMove({ type: 'tick' }, { silent: true, silentError: true })}
+        />
       )}
 
-      {/* Fog banner */}
-      {isFogFeature && fogCountdown > 0 && snapshot.status === 'playing' && (
-        <div className="px-3 py-2 bg-gradient-to-l from-[#4c1d95] to-[#6d28d9] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 text-center border-b-2 border-[#3b1580]">
-          <Hourglass size={16} />
-          <span>ضباب الذاكرة: احفظ مواقع الكلمات قبل أن تنقلب ({fogCountdown} ث)</span>
-        </div>
+      {/* Fog banner — isolated ticker; fires one reveal event when the grace period ends */}
+      {isFogFeature && snapshot.status === 'playing' && (
+        <FogCountdownBanner
+          active={isFogFeature && snapshot.status === 'playing'}
+          fogRevealUntil={snapshot.fogRevealUntil}
+          round={snapshot.round}
+          offsetMs={clockOffsetRef.current}
+          onReveal={() => setFogExpired(true)}
+        />
       )}
 
       {/* Tutorial tip */}
@@ -993,7 +981,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
       )}
 
-      {/* Main area */}
+      {/* Main area + hand: wrapped in its own Profiler so tests can prove timer ticks don't commit it */}
+      <Profiler id="BoardBody" onRender={onBoardBodyRender}>
       <main className="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-3 flex flex-col justify-center gap-2">
         {/* Status strip */}
         <div className="flex items-center justify-between gap-2 text-[10px] sm:text-xs font-bold text-[#6e6483] px-1">
@@ -1037,7 +1026,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             <div className="min-w-0">
               <div className="text-[11px] font-black leading-tight text-[#2b1b4f]">بنك الأشكال ({snapshot.shapeBankCount})</div>
               <div className={`text-[10px] font-bold leading-tight mt-0.5 ${canInteract && snapshot.canDraw && snapshot.shapeBankCount > 0 ? 'text-[#0b8484]' : 'text-[#857b98]'}`}>
-                {kingPreserveDraw ? 'احتفظ بالملك واسحب' : snapshot.canDraw && snapshot.shapeBankCount > 0 ? 'انقر للسحب' : 'تُسحب عند الحاجة'}
+                {snapshot.canDraw && snapshot.shapeBankCount > 0 ? 'انقر للسحب' : 'تُسحب عند الحاجة'}
               </div>
             </div>
           </button>
@@ -1047,7 +1036,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-black leading-tight text-[#2b1b4f]">بنك الكلمات ({snapshot.wordBankCount})</div>
-              <div className="text-[10px] font-bold leading-tight mt-0.5 text-[#857b98]">دفعات من 8 كروت</div>
+              <div className="text-[10px] font-bold leading-tight mt-0.5 text-[#857b98]">يتجدد تلقائياً بلا تكرار</div>
             </div>
           </div>
         </div>
@@ -1097,7 +1086,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     isTargetable={canInteract}
                     disabled={!canInteract}
                     mismatch={isShaking}
-                    showCategoryHint={isTutorial}
+                    showCategoryHint={isTutorial || !!settings.showHints}
                     onClick={(e: React.MouseEvent) => handleWordClick(word, idx, e)}
                   />
                   {revealedSlot === idx && (
@@ -1114,10 +1103,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             <CardBankDeckView type="word" remainingCount={snapshot.wordBankCount} size="bank" />
           </div>
         </div>
-
-        {snapshot.wordBankCount === 0 && activeSlotWords > 0 && (
-          <div className="text-center text-[11px] font-bold text-[#6e6483]">أفرغ الكروت المتبقية على الأرض لإنهاء المباراة.</div>
-        )}
       </main>
 
       {/* Footer: player hand */}
@@ -1126,11 +1111,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div ref={playerAvatarRef} className="w-10 h-10 rounded-2xl bg-[#ede9fe] border-2 border-[#c4b5fd] flex items-center justify-center text-xl shrink-0 overflow-hidden">
-                {userProfile.customAvatarUrl ? (
-                  <img src={userProfile.customAvatarUrl} alt={userProfile.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span>{userProfile.avatar}</span>
-                )}
+                <CharacterAvatar
+                  avatar={userProfile.avatar}
+                  customAvatarUrl={userProfile.customAvatarUrl}
+                  name={userProfile.name || userProfile.username}
+                  className="w-full h-full"
+                  imgClassName="w-[92%] h-[92%] object-contain"
+                />
               </div>
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-black truncate max-w-[150px] sm:max-w-[220px]">{userProfile.name || userProfile.username}</div>
@@ -1146,14 +1133,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               disabled={!canInteract || !snapshot.canDraw || snapshot.shapeBankCount <= 0}
               title={
                 !snapshot.canDraw
-                  ? 'لا يمكنك السحب لأن لديك بطاقة شكل مطابقة على الأرض (أو لتوفّر بديل).'
-                  : kingPreserveDraw
-                  ? 'يمكنك الاحتفاظ بالملك والسحب من البنك بدلاً من لعبه الآن'
+                  ? 'لا يمكنك السحب لأن لديك بطاقة شكل مطابقة على الأرض (الجوكر يطابق أي كارت).'
                   : 'اسحب بطاقة من بنك الأشكال'
               }
-              className={`btn btn-sm sm:btn ${snapshot.canDraw && canInteract && snapshot.shapeBankCount > 0 ? (kingPreserveDraw ? 'btn-gold' : 'btn-teal') : 'btn-soft opacity-60'}`}
+              className={`btn btn-sm sm:btn ${snapshot.canDraw && canInteract && snapshot.shapeBankCount > 0 ? 'btn-teal' : 'btn-soft opacity-60'}`}
             >
-              {kingPreserveDraw ? '👑 احتفظ بالملك واسحب' : 'اسحب بطاقة'}
+              اسحب بطاقة
             </button>
           </div>
 
@@ -1182,6 +1167,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
         </div>
       </footer>
+      </Profiler>
     </div>
   );
 };

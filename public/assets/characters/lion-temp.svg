@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="lionTitle lionDesc">
+  <title id="lionTitle">الأسد البطل — شخصية العب نحو (رسم مؤقت)</title>
+  <desc id="lionDesc">أسد كرتوني أصلي بابتسامة ودودة ولبدة برتقالية وذهبية بألوان اللعبة، رسم مؤقت لحين توفير الشخصية الرسمية.</desc>
+  <defs>
+    <radialGradient id="lionManeGrad" cx="45%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="55%" stop-color="#f28c28"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </radialGradient>
+    <linearGradient id="lionFaceGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="lionCrownGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- soft shadow -->
+  <ellipse cx="120" cy="221" rx="64" ry="9" fill="#2b1b4f" opacity="0.14"/>
+  <!-- mane -->
+  <path d="M120 26c18 0 30 8 40 20 16-2 30 10 32 26 16 6 22 22 18 38 10 14 6 34-8 44 2 18-12 32-30 32-10 14-30 18-46 10-16 8-36 4-46-10-18 0-32-14-30-32-14-10-18-30-8-44-4-16 2-32 18-38 2-16 16-28 32-26 10-12 22-20 40-20z" fill="url(#lionManeGrad)" stroke="#9a3412" stroke-width="5" stroke-linejoin="round"/>
+  <!-- ears -->
+  <circle cx="76" cy="74" r="17" fill="#fde68a" stroke="#9a3412" stroke-width="4"/>
+  <circle cx="164" cy="74" r="17" fill="#fde68a" stroke="#9a3412" stroke-width="4"/>
+  <circle cx="76" cy="74" r="8" fill="#f9a8d4" opacity="0.7"/>
+  <circle cx="164" cy="74" r="8" fill="#f9a8d4" opacity="0.7"/>
+  <!-- face -->
+  <ellipse cx="120" cy="120" rx="58" ry="56" fill="url(#lionFaceGrad)" stroke="#b45309" stroke-width="5"/>
+  <!-- eyes -->
+  <ellipse cx="98" cy="108" rx="8.5" ry="10.5" fill="#1e1b4b"/>
+  <ellipse cx="142" cy="108" rx="8.5" ry="10.5" fill="#1e1b4b"/>
+  <circle cx="101" cy="104" r="3" fill="#ffffff"/>
+  <circle cx="145" cy="104" r="3" fill="#ffffff"/>
+  <!-- brows -->
+  <path d="M84 92c8-5 18-5 25-1M156 92c-8-5-18-5-25-1" fill="none" stroke="#9a3412" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- muzzle -->
+  <ellipse cx="120" cy="141" rx="27" ry="20" fill="#ffffff" stroke="#fcd34d" stroke-width="3"/>
+  <!-- nose -->
+  <path d="M110 133c6-4 14-4 20 0-2 7-6 10-10 10s-8-3-10-10z" fill="#7c2d12"/>
+  <!-- smile -->
+  <path d="M120 143v7M120 150c-6 8-13 8-18 2M120 150c6 8 13 8 18 2" fill="none" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/>
+  <!-- whiskers -->
+  <path d="M92 138l-18-4M92 146l-18 4M148 138l18-4M148 146l18 4" fill="none" stroke="#b45309" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <!-- cheeks -->
+  <circle cx="82" cy="132" r="7" fill="#f472b6" opacity="0.4"/>
+  <circle cx="158" cy="132" r="7" fill="#f472b6" opacity="0.4"/>
+  <!-- body / paws -->
+  <path d="M84 192c6-12 20-18 36-18s30 6 36 18" fill="#f59e0b" stroke="#9a3412" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="96" cy="202" rx="15" ry="11" fill="#fde68a" stroke="#9a3412" stroke-width="4"/>
+  <ellipse cx="144" cy="202" rx="15" ry="11" fill="#fde68a" stroke="#9a3412" stroke-width="4"/>
+  <!-- little golden crown -->
+  <path d="M94 44l8-16 12 10 10-18 10 18 12-10 8 16z" fill="url(#lionCrownGrad)" stroke="#b45309" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="104" cy="28" r="3.5" fill="#d9368f"/>
+  <circle cx="124" cy="22" r="4" fill="#0ea5a5"/>
+  <circle cx="144" cy="28" r="3.5" fill="#d9368f"/>
+  <!-- sparkles -->
+  <path d="M30 92l3.5 8 8 3.5-8 3.5-3.5 8-3.5-8-8-3.5 8-3.5z" fill="#a855f7"/>
+  <path d="M210 116l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#5cc9d6"/>
+</svg>

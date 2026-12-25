@@ -13,9 +13,9 @@ import {
 
 export const BOARD_SIZE = 8;
 export const HAND_SIZE = 4;
-export const KING_USES = 2;
+export const KING_USES = 1;
 export const KING_BONUS = 2;
-export const WAZIR_BONUS = 2;
+export const WAZIR_BONUS = 1;
 export const ONLINE_UNLOCK_LEVEL = 7;
 export const ENERGY_MAX = 5;
 export const ENERGY_REFILL_MS = 15 * 60 * 1000;
@@ -143,6 +143,97 @@ export function getTodayDailyChallenge(date = new Date()) {
 /* Decks                                                               */
 /* ------------------------------------------------------------------ */
 
+export function normalizeWordKey(text) {
+  return String(text || '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const PRIORITY_MARKERS = ['مهند لاعب اسطوري', 'معتصم يلعب بالكره'];
+
+/**
+ * Builds a de-duplicated pool of word cards. Custom classroom words and the two
+ * mandatory custom sentences come first; when a focus category is selected its
+ * words come before the remaining categories.
+ */
+export function buildWordPool(options = {}) {
+  const extraWords = Array.isArray(options.extraWords) ? options.extraWords.filter((w) => w && w.text && w.category) : [];
+  const seen = new Set();
+  const pool = [];
+  const add = (item, priority = false) => {
+    const key = `${item.category}:${normalizeWordKey(item.text)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    pool.push({ ...item, _priority: priority });
+  };
+  for (const extra of extraWords) add(extra, true);
+  for (const item of WORD_BANK_MASTER) {
+    const key = normalizeWordKey(item.text);
+    if (PRIORITY_MARKERS.some((m) => key.includes(m))) add(item, true);
+  }
+  const focus = options.focusCategory;
+  if (focus) {
+    for (const item of WORD_BANK_MASTER) if (item.category === focus) add(item, false);
+  }
+  for (const item of WORD_BANK_MASTER) add(item, false);
+  return pool;
+}
+
+function makeWordCard(item, state) {
+  state.wordCounter = (state.wordCounter || 0) + 1;
+  return {
+    category: item.category,
+    text: item.text,
+    ...(item.subText ? { subText: item.subText } : {}),
+    explanation: item.explanation || '',
+    id: `word_${state.wordCounter}_${item.category}_${Math.random().toString(36).slice(2, 7)}`,
+  };
+}
+
+/**
+ * Draws `count` word cards from the pool without repeating any text until the
+ * whole pool has been consumed; only then does it start a new non-repeating cycle.
+ * Priority items (classroom words + mandatory custom sentences) are drawn first
+ * whenever they have not appeared yet in the match.
+ */
+export function drawUniqueWordBatch(state, count) {
+  const pool = buildWordPool({ focusCategory: state.cfg?.focusCategory, extraWords: state.cfg?.extraWords || [] });
+  if (!state.wordUsedKeys) state.wordUsedKeys = {};
+  const result = [];
+  let guard = 0;
+  while (result.length < count && guard < count * 8 + 10) {
+    guard++;
+    let available = pool.filter((it) => !state.wordUsedKeys[`${it.category}:${normalizeWordKey(it.text)}`]);
+    if (available.length === 0) {
+      state.wordUsedKeys = {};
+      state.wordCycles = (state.wordCycles || 0) + 1;
+      available = [...pool];
+    }
+    // Focused training: ~75% of drawn words belong to the chosen category, with some mixed distractors.
+    const focus = state.cfg?.focusCategory;
+    let poolForDraw = available;
+    if (focus && Math.random() < 0.75) {
+      const focused = available.filter((it) => it.category === focus);
+      if (focused.length > 0) poolForDraw = focused;
+    }
+    const priority = poolForDraw.filter((it) => it._priority);
+    const source = priority.length > 0 ? priority : poolForDraw;
+    const item = source[Math.floor(Math.random() * source.length)];
+    state.wordUsedKeys[`${item.category}:${normalizeWordKey(item.text)}`] = true;
+    result.push(makeWordCard(item, state));
+  }
+  return result;
+}
+
+/**
+ * Generates a unique-first deck. If `targetCount` exceeds the whole pool, a new
+ * cycle starts only after every card has appeared (no immediate repetition).
+ */
 export function generateWordDeck(sizeOrMultiplier = 'large', options = {}) {
   let targetCount = 60;
   if (typeof sizeOrMultiplier === 'number') {
@@ -150,46 +241,26 @@ export function generateWordDeck(sizeOrMultiplier = 'large', options = {}) {
   } else if (sizeOrMultiplier === 'small') targetCount = 20;
   else if (sizeOrMultiplier === 'medium') targetCount = 40;
 
-  const focus = options.focusCategory;
-  let pool = [...WORD_BANK_MASTER];
-  if (focus) {
-    const focusWords = WORD_BANK_MASTER.filter((w) => w.category === focus);
-    const others = WORD_BANK_MASTER.filter((w) => w.category !== focus);
-    if (focusWords.length > 0) pool = [...focusWords, ...focusWords, ...focusWords, ...others];
-  }
-  if (Array.isArray(options.extraWords)) {
-    for (const extra of options.extraWords) {
-      if (extra && extra.text && extra.category) pool.push({ ...extra, id: extra.id || `custom_${extra.text}` });
-    }
-  }
-
+  const pool = buildWordPool(options);
+  const priority = pool.filter((it) => it._priority);
+  const rest = pool.filter((it) => !it._priority);
   const deck = [];
-  let counter = 1;
-  // Custom classroom words are always included first so teachers' content
-  // reliably appears in their students' matches.
-  if (Array.isArray(options.extraWords)) {
-    const seen = new Set();
-    for (const extra of options.extraWords) {
-      if (!extra || !extra.text || !extra.category) continue;
-      const key = `${extra.category}:${extra.text}`;
-      if (seen.has(key) || deck.length >= targetCount) continue;
-      seen.add(key);
-      deck.push({
-        ...extra,
-        id: `word_${counter++}_${extra.category}_${Math.random().toString(36).slice(2, 7)}`,
-      });
-    }
-  }
+  let cycle = 0;
   while (deck.length < targetCount) {
-    const shuffled = shuffleArray(pool);
-    for (const item of shuffled) {
+    const ordered = cycle === 0 ? [...priority, ...shuffleArray(rest)] : shuffleArray(pool);
+    for (const item of ordered) {
       if (deck.length >= targetCount) break;
       deck.push({
-        ...item,
-        id: `word_${counter++}_${item.category}_${Math.random().toString(36).slice(2, 7)}`,
+        category: item.category,
+        text: item.text,
+        ...(item.subText ? { subText: item.subText } : {}),
+        explanation: item.explanation || '',
+        id: `word_${deck.length + 1}_${item.category}_c${cycle}_${Math.random().toString(36).slice(2, 7)}`,
       });
     }
+    cycle++;
   }
+  // Shuffle board order but keep every required priority card in the deck.
   return shuffleArray(deck);
 }
 
@@ -218,11 +289,9 @@ export function generateShapeDeck(sizeOption = 'large', options = {}) {
 export function canPlayerDrawFromShapeBank(hand, boardWords) {
   const activeWords = (boardWords || []).filter(Boolean);
   if (activeWords.length === 0) return true;
-  const hasPlayableRegularCard = (hand || []).some((shape) => {
-    if (shape.shape === 'king') return false; // King may be preserved
-    return activeWords.some((word) => validateMatch(shape, word));
-  });
-  return !hasPlayableRegularCard;
+  // Official booklet: a player may draw only when no card in hand matches any board card.
+  // Jokers match any shape, so holding a joker means you have a playable card.
+  return !(hand || []).some((shape) => activeWords.some((word) => validateMatch(shape, word)));
 }
 
 /* ------------------------------------------------------------------ */
@@ -305,7 +374,8 @@ export function botSelectMove(botHand, boardWords, difficulty = 'medium', rng = 
     if (rng() < 0.03) return null;
     if (validPairs.length === 0) return null;
     const scored = validPairs.map((p) => {
-      const immediate = p.isJoker ? 3 : 1;
+      // King counts as two words (+2), silver Wazir as one extra word (+1).
+      const immediate = p.shapeCard.shape === 'king' ? 3 : p.isJoker ? 2 : 1;
       const duplicates = botHand.filter((s) => s.shape === p.shapeCard.shape).length;
       return { p, score: immediate * 10 - duplicates };
     });
@@ -316,7 +386,7 @@ export function botSelectMove(botHand, boardWords, difficulty = 'medium', rng = 
   // Legendary: deterministic, score-maximising, no illegal moves and no cheating.
   if (validPairs.length === 0) return null;
   const scored = validPairs.map((p) => {
-    const immediate = p.isJoker ? 3 : 1;
+    const immediate = p.shapeCard.shape === 'king' ? 3 : p.isJoker ? 2 : 1;
     const duplicates = botHand.filter((s) => s.shape === p.shapeCard.shape).length;
     const kingValue = p.shapeCard.shape === 'king' && (p.shapeCard.usesLeft ?? KING_USES) > 1 ? 0.2 : 0;
     return { p, score: immediate * 100 - duplicates + kingValue };
@@ -364,13 +434,17 @@ export function createMatchState(options = {}) {
   const tutorial = mode === 'tutorial';
   const botDifficulty = tutorial ? 'easy' : options.botDifficulty || 'medium';
 
-  const rawWordDeck = generateWordDeck(deckSize, {
-    focusCategory: options.focusCategory || null,
-    extraWords: options.extraWords || [],
-  });
   let rawShapeDeck = generateShapeDeck(deckSize, { noJokers });
   if (rawShapeDeck.length < BOARD_SIZE) rawShapeDeck = generateShapeDeck('large', { noJokers });
 
+  // Endless word flow: start with 8 board cards + a 12-card reserve drawn uniquely.
+  const seed = {
+    cfg: { focusCategory: options.focusCategory || null, extraWords: options.extraWords || [] },
+    wordUsedKeys: {},
+    wordCounter: 0,
+    wordCycles: 0,
+  };
+  const rawWordDeck = shuffleArray(drawUniqueWordBatch(seed, BOARD_SIZE + 12));
   const boardSlots = rawWordDeck.slice(0, BOARD_SIZE);
   const wordBank = rawWordDeck.slice(BOARD_SIZE);
   const playerHand = rawShapeDeck.slice(0, HAND_SIZE);
@@ -388,8 +462,12 @@ export function createMatchState(options = {}) {
       specialFeatures,
       turnSeconds: Math.max(0, Number(options.turnSeconds ?? 30)),
       focusCategory: options.focusCategory || null,
+      extraWords: options.extraWords || [],
       tutorial,
     },
+    wordUsedKeys: seed.wordUsedKeys,
+    wordCounter: seed.wordCounter,
+    wordCycles: seed.wordCycles,
     status: 'playing',
     winner: null,
     finishReason: null,
@@ -463,15 +541,19 @@ function finishMatch(state, winner, reason, now = Date.now()) {
 
   const p = state.players.player;
   const o = state.players.opponent;
+  const isDraw = winner === 'draw';
   const won = winner === 'player';
-  const earnedXP = (won ? 200 : 80) + p.score * 15 + p.capturedWords.length * 15;
+  const earnedXP = (won ? 200 : isDraw ? 120 : 80) + p.score * 15 + p.capturedWords.length * 15;
   const coinsEarned = p.score * 10;
   state.finalResult = {
     winner,
     won,
+    isDraw,
     reason,
     playerScore: p.score,
     opponentScore: o.score,
+    playerRemainingShapes: (p.hand || []).length,
+    opponentRemainingShapes: (o.hand || []).length,
     earnedXP,
     coinsEarned,
     correctCount: p.capturedWords.length,
@@ -482,8 +564,27 @@ function finishMatch(state, winner, reason, now = Date.now()) {
 function finishByScore(state, reason, now) {
   const pScore = computeScore(state.players.player);
   const oScore = computeScore(state.players.opponent);
-  // Existing behaviour: ties go to the player (>=).
-  finishMatch(state, pScore >= oScore ? 'player' : 'opponent', reason, now);
+  if (pScore > oScore) {
+    finishMatch(state, 'player', reason, now);
+    return;
+  }
+  if (oScore > pScore) {
+    finishMatch(state, 'opponent', reason, now);
+    return;
+  }
+  // Official booklet tie-breaker: fewer remaining shape cards wins.
+  const pShapes = (state.players.player.hand || []).length;
+  const oShapes = (state.players.opponent.hand || []).length;
+  if (pShapes < oShapes) {
+    finishMatch(state, 'player', `${reason}_tiebreak_fewer_shapes`, now);
+    return;
+  }
+  if (oShapes < pShapes) {
+    finishMatch(state, 'opponent', `${reason}_tiebreak_fewer_shapes`, now);
+    return;
+  }
+  // Still tied on both score and remaining shape cards: unresolved draw.
+  finishMatch(state, 'draw', `${reason}_draw`, now);
 }
 
 function refreshScores(state) {
@@ -498,34 +599,37 @@ function checkStuck(state, now) {
   const actor = state.turn;
   const hand = state.players[actor].hand;
   const activeWords = state.boardSlots.filter(Boolean);
+  if (activeWords.length === 0) return; // handled by checkRoundComplete
   if (hand.length === 0) {
-    finishMatch(state, actor, 'hand_empty_shape_bank_empty', now);
+    finishByScore(state, 'no_moves_shape_bank_empty', now);
     return;
   }
-  if (activeWords.length === 0) return; // will be handled by word bank logic
   const hasMove = hand.some((shape) => activeWords.some((word) => validateMatch(shape, word)));
   if (!hasMove) finishByScore(state, 'no_moves_shape_bank_empty', now);
 }
 
 function checkRoundComplete(state, now) {
   if (state.boardSlots.some((w) => w !== null)) return;
-  if (state.wordBank.length > 0) {
-    const dealCount = Math.min(BOARD_SIZE, state.wordBank.length);
-    const batch = state.wordBank.slice(0, dealCount);
-    state.wordBank = state.wordBank.slice(dealCount);
-    state.boardSlots = [...batch, ...Array(BOARD_SIZE - dealCount).fill(null)];
-    state.round += 1;
-    state.roundMatchCount = 0;
-    state.roundStartedAt = now;
-    state.bomb = null;
-    state.duel = null;
-    state.duelTriggeredForRound = false;
-    state.revealed = null;
-    state.fogRevealUntil = currentFeature(state) === 'fog' ? now + FOG_REVEAL_MS : 0;
-    state.lastEvent = { type: 'new_round', round: state.round, at: now };
-  } else {
-    finishByScore(state, 'word_bank_empty', now);
+  // Endless, non-repeating word flow: always deal a fresh batch of 8 unique words
+  // and keep a reserve buffer topped up. The word bank never ends the match.
+  let batch = state.wordBank.slice(0, BOARD_SIZE);
+  state.wordBank = state.wordBank.slice(batch.length);
+  if (batch.length < BOARD_SIZE) {
+    batch = [...batch, ...drawUniqueWordBatch(state, BOARD_SIZE - batch.length)];
   }
+  if (state.wordBank.length < 12) {
+    state.wordBank = [...state.wordBank, ...drawUniqueWordBatch(state, 12 - state.wordBank.length)];
+  }
+  state.boardSlots = [...batch, ...Array(BOARD_SIZE - batch.length).fill(null)];
+  state.round += 1;
+  state.roundMatchCount = 0;
+  state.roundStartedAt = now;
+  state.bomb = null;
+  state.duel = null;
+  state.duelTriggeredForRound = false;
+  state.revealed = null;
+  state.fogRevealUntil = currentFeature(state) === 'fog' ? now + FOG_REVEAL_MS : 0;
+  state.lastEvent = { type: 'new_round', round: state.round, at: now };
 }
 
 function removeOrKeepShape(state, actor, shapeCard) {
@@ -533,17 +637,13 @@ function removeOrKeepShape(state, actor, shapeCard) {
   const isKing = shapeCard.shape === 'king';
   const isWazir = shapeCard.shape === 'wazir';
   const isJoker = isKing || isWazir;
-  const usesLeft = shapeCard.usesLeft !== undefined ? shapeCard.usesLeft : KING_USES;
 
-  if (isKing && usesLeft > 1) {
-    p.hand = p.hand.map((c) => (c.id === shapeCard.id ? { ...c, usesLeft: usesLeft - 1 } : c));
-    p.jokersPlayed = [...p.jokersPlayed, { ...shapeCard, id: `${shapeCard.id}_use${KING_USES - usesLeft + 1}`, usesLeft: undefined, bonusPoints: KING_BONUS }];
-  } else {
-    p.hand = p.hand.filter((c) => c.id !== shapeCard.id);
-    if (isJoker) {
-      const bonus = isKing ? KING_BONUS : isWazir ? (shapeCard.bonusPoints ?? WAZIR_BONUS) : 0;
-      p.jokersPlayed = [...p.jokersPlayed, { ...shapeCard, usesLeft: undefined, bonusPoints: bonus }];
-    }
+  // Official booklet: any joker (golden King / silver Wazir) matches any shape once,
+  // is then removed from hand and kept with the captured word cards to be scored at the end.
+  p.hand = p.hand.filter((c) => c.id !== shapeCard.id);
+  if (isJoker) {
+    const bonus = isKing ? KING_BONUS : isWazir ? WAZIR_BONUS : 0;
+    p.jokersPlayed = [...p.jokersPlayed, { ...shapeCard, usesLeft: undefined, bonusPoints: bonus }];
   }
   return { isKing, isWazir, isJoker };
 }
@@ -551,7 +651,7 @@ function removeOrKeepShape(state, actor, shapeCard) {
 function maybeRefillHand(state, actor) {
   const p = state.players[actor];
   if (p.hand.length > 0) return false;
-  if (state.shapeBank.length === 0) return true; // hand finished and bank empty => actor wins
+  if (state.shapeBank.length === 0) return false; // official booklet scores at end of match, no instant win
   const dealCount = Math.min(HAND_SIZE, state.shapeBank.length);
   p.hand = state.shapeBank.slice(0, dealCount);
   state.shapeBank = state.shapeBank.slice(dealCount);
@@ -608,12 +708,8 @@ function performMatch(state, actor, shapeCard, wordCard, slotIndex, now) {
     }
   }
 
-  // End-of-turn bookkeeping
-  const finishedHand = maybeRefillHand(state, actor);
-  if (finishedHand) {
-    finishMatch(state, actor, 'hand_finished_shape_bank_empty', now);
-    return;
-  }
+  // End-of-turn bookkeeping (official booklet scores at end of match, not instant win on empty hand).
+  maybeRefillHand(state, actor);
 
   // Board exhausted: either new batch/round or game over.
   if (state.boardSlots.every((s) => s === null)) {
@@ -932,7 +1028,7 @@ export function sanitizeState(state, viewer = 'player', now = Date.now()) {
       jokersCount: opp.jokersPlayed.length,
       score: opp.score,
     },
-    winner: state.winner === null ? null : state.winner === viewer ? 'me' : 'opponent',
+    winner: state.winner === null ? null : state.winner === 'draw' ? 'draw' : state.winner === viewer ? 'me' : 'opponent',
     finishReason: state.finishReason,
     bomb: state.bomb ? { holder: state.bomb.holder === viewer ? 'me' : 'opponent', expiresAt: state.bomb.expiresAt, word: state.bomb.word } : null,
     duel,
@@ -970,14 +1066,19 @@ export function applyMatchToUser(user, state, now = Date.now(), side = 'player')
   // Mutates a copy of the user document with match rewards and stats.
   const meSide = state.players[side] || state.players.player;
   const oppSide = state.players[otherSide(side)] || state.players.opponent;
+  const isDraw = state.winner === 'draw';
   const won = state.winner === side;
-  const xpEarned = (won ? 200 : 80) + meSide.score * 15 + (meSide.capturedWords ? meSide.capturedWords.length : 0) * 15;
+  const xpEarned = (won ? 200 : isDraw ? 120 : 80) + meSide.score * 15 + (meSide.capturedWords ? meSide.capturedWords.length : 0) * 15;
   const coinsEarned = meSide.score * 10;
   const correctCount = meSide.capturedWords ? meSide.capturedWords.length : 0;
   const result = {
+    winner: state.winner === 'draw' ? 'draw' : won ? 'me' : 'opponent',
     won,
+    isDraw,
     playerScore: meSide.score,
     opponentScore: oppSide.score,
+    playerRemainingShapes: (meSide.hand || []).length,
+    opponentRemainingShapes: (oppSide.hand || []).length,
     earnedXP: xpEarned,
     coinsEarned,
     correctCount,
@@ -993,7 +1094,7 @@ export function applyMatchToUser(user, state, now = Date.now(), side = 'player')
   const stats = { ...(next.stats || {}) };
   stats.gamesPlayed = (stats.gamesPlayed || 0) + 1;
   stats.gamesWon = (stats.gamesWon || 0) + (won ? 1 : 0);
-  stats.gamesLost = (stats.gamesLost || 0) + (won ? 0 : 1);
+  stats.gamesLost = (stats.gamesLost || 0) + (won || isDraw ? 0 : 1);
   stats.totalMatches = stats.totalMatches || 0;
   stats.totalScore = (stats.totalScore || 0) + meSide.score;
   stats.nounsMatched = stats.nounsMatched || 0;
@@ -1008,7 +1109,7 @@ export function applyMatchToUser(user, state, now = Date.now(), side = 'player')
     if (word.category === 'nominal_sentence' || word.category === 'verbal_sentence') stats.sentencesMatched += 1;
   }
   stats.kingsPlayed += (meSide.jokersPlayed || []).filter((j) => j.shape === 'king').length;
-  stats.currentStreak = won ? (stats.currentStreak || 0) + 1 : 0;
+  stats.currentStreak = won ? (stats.currentStreak || 0) + 1 : isDraw ? (stats.currentStreak || 0) : 0;
   stats.maxStreak = Math.max(stats.maxStreak || 0, stats.currentStreak);
   const wrong = result.wrongCount;
   stats.accuracyRate = correctCount + wrong > 0 ? Math.round((correctCount / (correctCount + wrong)) * 100) : stats.accuracyRate || 100;
@@ -1021,11 +1122,11 @@ export function applyMatchToUser(user, state, now = Date.now(), side = 'player')
   next.achievements = achievements.map((ach) => {
     if (ach.unlocked) return ach;
     let progress = ach.currentProgress || 0;
-    const kingUses = (meSide.jokersPlayed || []).filter((j) => j.shape === 'king').length;
+    const jokersUsed = (meSide.jokersPlayed || []).length;
     if (ach.id === 'first_win' && won) progress += 1;
     else if (ach.id === 'win_10' && won) progress += 1;
     else if (ach.id === 'play_50') progress += 1;
-    else if (ach.id === 'double_king' && kingUses >= 2) progress = 2;
+    else if (ach.id === 'double_king' && jokersUsed >= 2) progress = Math.max(progress, 2);
     else if (ach.id === 'noun_master') progress += (meSide.capturedWords || []).filter((w) => w.category === 'noun').length;
     else if (ach.id === 'verb_master') progress += (meSide.capturedWords || []).filter((w) => w.category === 'verb').length;
     else if (ach.id === 'streak_5' && (stats.currentStreak || 0) >= 5) progress = 5;

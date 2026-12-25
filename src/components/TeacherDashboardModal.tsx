@@ -18,6 +18,7 @@ import {
   KeyRound,
   PlayCircle,
   Crown,
+  Search,
 } from 'lucide-react';
 import { UserProfile, GrammarCategory } from '../game/types';
 import { CATEGORY_META } from '../game/data';
@@ -87,6 +88,63 @@ const fmtDate = (ms: number) => {
   }
 };
 
+interface StudentClassCardProps {
+  userProfile: UserProfile;
+  joinCode: string;
+  onJoinCodeChange: (code: string) => void;
+  studentBusy: boolean;
+  studentError: string | null;
+  studentToast: string | null;
+  onJoinClass: (e: React.FormEvent) => void;
+  onLeaveClass: () => void;
+}
+
+const StudentClassCard: React.FC<StudentClassCardProps> = ({
+  userProfile,
+  joinCode,
+  onJoinCodeChange,
+  studentBusy,
+  studentError,
+  studentToast,
+  onJoinClass,
+  onLeaveClass,
+}) => (
+  <div className="surface p-4 sm:p-5 space-y-3">
+    <div className="flex items-center gap-2">
+      <span className="w-9 h-9 rounded-xl bg-[#d9f5f3] text-[#0b8484] flex items-center justify-center"><KeyRound size={18} /></span>
+      <div>
+        <h3 className="font-extrabold text-[#2b1b4f] text-sm">هل أنت طالب؟ انضم إلى فصل معلمك</h3>
+        <p className="text-[11px] font-bold text-[#6e6483]">أدخل رمز الفصل المكوّن من 6 أحرف. الرمز صالح 7 أيام.</p>
+      </div>
+    </div>
+    {studentError && <Alert type="error">{studentError}</Alert>}
+    {studentToast && <Alert type="success">{studentToast}</Alert>}
+    {userProfile.classId ? (
+      <div className="rounded-2xl border-2 border-[#a7e8e5] bg-[#ecfdfa] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-extrabold text-[#0b6b6b]">أنت عضو في فصل: {userProfile.className || 'فصل دراسي'}</div>
+          <div className="text-[11px] font-bold text-[#3b6e6e]">كلمات المعلم المخصصة تُضاف تلقائياً إلى مبارياتك.</div>
+        </div>
+        <button type="button" className="btn btn-soft btn-sm shrink-0" disabled={studentBusy} onClick={onLeaveClass}>مغادرة الفصل</button>
+      </div>
+    ) : (
+      <form onSubmit={onJoinClass} className="flex flex-col sm:flex-row gap-2">
+        <input
+          className="input flex-1 text-center font-black tracking-[0.25em] uppercase"
+          value={joinCode}
+          onChange={(e) => onJoinCodeChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+          placeholder="ABC234"
+          dir="ltr"
+          aria-label="رمز الفصل"
+        />
+        <button type="submit" className="btn btn-teal shrink-0" disabled={studentBusy}>
+          {studentBusy ? <Spinner className="w-5 h-5 !text-white" /> : 'انضمام'}
+        </button>
+      </form>
+    )}
+  </div>
+);
+
 export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ isOpen, onClose, userProfile, onOpenShop, onUserUpdated }) => {
   const isPremium = !!(userProfile.isPremium || userProfile.isAdmin);
 
@@ -99,6 +157,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [newClassName, setNewClassName] = useState('');
   const [newWordText, setNewWordText] = useState('');
@@ -113,6 +172,15 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
   const [studentToast, setStudentToast] = useState<string | null>(null);
 
   const selectedClass = classes.find((c) => c.id === selectedId) || null;
+  const query = searchQuery.trim().toLowerCase();
+  const filteredClasses = query ? classes.filter((c) => c.name.toLowerCase().includes(query)) : classes;
+  const filteredWords = query
+    ? words.filter((w) => {
+        const meta = CATEGORY_META.find((m) => m.id === w.category);
+        return w.text.toLowerCase().includes(query) || (meta?.label || '').includes(query);
+      })
+    : words;
+  const filteredStudents = query && report ? report.students.filter((s) => s.displayName.toLowerCase().includes(query)) : report?.students || [];
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -329,42 +397,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
     }
   };
 
-  const StudentClassCard = () => (
-    <div className="surface p-4 sm:p-5 space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="w-9 h-9 rounded-xl bg-[#d9f5f3] text-[#0b8484] flex items-center justify-center"><KeyRound size={18} /></span>
-        <div>
-          <h3 className="font-extrabold text-[#2b1b4f] text-sm">هل أنت طالب؟ انضم إلى فصل معلمك</h3>
-          <p className="text-[11px] font-bold text-[#6e6483]">أدخل رمز الفصل المكوّن من 6 أحرف. الرمز صالح 7 أيام.</p>
-        </div>
-      </div>
-      {studentError && <Alert type="error">{studentError}</Alert>}
-      {studentToast && <Alert type="success">{studentToast}</Alert>}
-      {userProfile.classId ? (
-        <div className="rounded-2xl border-2 border-[#a7e8e5] bg-[#ecfdfa] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <div className="text-sm font-extrabold text-[#0b6b6b]">أنت عضو في فصل: {userProfile.className || 'فصل دراسي'}</div>
-            <div className="text-[11px] font-bold text-[#3b6e6e]">كلمات المعلم المخصصة تُضاف تلقائياً إلى مبارياتك.</div>
-          </div>
-          <button type="button" className="btn btn-soft btn-sm shrink-0" disabled={studentBusy} onClick={handleLeaveClass}>مغادرة الفصل</button>
-        </div>
-      ) : (
-        <form onSubmit={handleJoinClass} className="flex flex-col sm:flex-row gap-2">
-          <input
-            className="input flex-1 text-center font-black tracking-[0.25em] uppercase"
-            value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-            placeholder="ABC234"
-            dir="ltr"
-            aria-label="رمز الفصل"
-          />
-          <button type="submit" className="btn btn-teal shrink-0" disabled={studentBusy}>
-            {studentBusy ? <Spinner className="w-5 h-5 !text-white" /> : 'انضمام'}
-          </button>
-        </form>
-      )}
-    </div>
-  );
+
 
   return (
     <Modal
@@ -396,7 +429,16 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                 <Crown size={17} /> الاشتراك من المتجر
               </button>
             </div>
-            <StudentClassCard />
+            <StudentClassCard
+              userProfile={userProfile}
+              joinCode={joinCode}
+              onJoinCodeChange={setJoinCode}
+              studentBusy={studentBusy}
+              studentError={studentError}
+              studentToast={studentToast}
+              onJoinClass={handleJoinClass}
+              onLeaveClass={handleLeaveClass}
+            />
           </>
         ) : (
           <>
@@ -421,8 +463,26 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                 { id: 'words', label: 'بنك الكلمات', icon: <BookOpen size={14} /> },
               ]}
               active={tab}
-              onChange={(id) => setTab(id as any)}
+              onChange={(id) => {
+                setTab(id as any);
+                setSearchQuery('');
+              }}
             />
+
+            {/* Live search across the active teacher tab (preserves input focus while typing Arabic) */}
+            <div className="relative">
+              <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#857b98]" aria-hidden="true" />
+              <input
+                type="search"
+                className="input pr-9"
+                data-testid="teacher-search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={tab === 'words' ? 'ابحث في كلمات الفصل...' : tab === 'report' ? 'ابحث عن طالب بالاسم...' : 'ابحث في الفصول...'}
+                aria-label="بحث في لوحة المعلم"
+                autoComplete="off"
+              />
+            </div>
 
             {tab === 'classes' && (
               <div className="space-y-4">
@@ -442,11 +502,15 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
 
                 {loading && classes.length === 0 ? (
                   <div className="py-8 flex justify-center"><Spinner className="w-7 h-7" /></div>
-                ) : classes.length === 0 ? (
-                  <EmptyState icon="🏫" title="لا توجد فصول بعد" description="أنشئ أول فصل ثم شارك رمز الانضمام مع طلابك." />
+                ) : filteredClasses.length === 0 ? (
+                  <EmptyState
+                    icon={query ? '🔎' : '🏫'}
+                    title={query ? 'لا توجد فصول تطابق بحثك' : 'لا توجد فصول بعد'}
+                    description={query ? 'جرّب كلمة بحث أخرى أو امسح البحث.' : 'أنشئ أول فصل ثم شارك رمز الانضمام مع طلابك.'}
+                  />
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {classes.map((c) => (
+                    {filteredClasses.map((c) => (
                       <div key={c.id} className={`rounded-3xl border-2 p-4 space-y-3 ${selectedId === c.id ? 'border-[#6d28d9] bg-[#faf7ff]' : 'border-[#eee5f8] bg-white'}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -538,8 +602,12 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                       </div>
                     </div>
 
-                    {report.students.length === 0 ? (
-                      <EmptyState icon="👥" title="لا يوجد طلاب في الفصل بعد" description="شارك رمز الانضمام من تبويب «فصولي» مع طلابك." />
+                    {filteredStudents.length === 0 ? (
+                      <EmptyState
+                        icon={query && report.students.length > 0 ? '🔎' : '👥'}
+                        title={query && report.students.length > 0 ? 'لا يوجد طلاب يطابقون بحثك' : 'لا يوجد طلاب في الفصل بعد'}
+                        description={query && report.students.length > 0 ? 'جرّب اسماً آخر أو امسح البحث.' : 'شارك رمز الانضمام من تبويب «فصولي» مع طلابك.'}
+                      />
                     ) : (
                       <div className="overflow-x-auto rounded-3xl border-2 border-[#eee5f8] bg-white">
                         <table className="w-full text-right text-xs">
@@ -557,7 +625,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                             </tr>
                           </thead>
                           <tbody>
-                            {report.students.map((s, i) => (
+                            {filteredStudents.map((s, i) => (
                               <tr key={`${s.displayName}_${i}`} className="border-t border-[#f1eaf9] font-bold text-[#2b1b4f]">
                                 <td className="px-3 py-2.5 whitespace-nowrap"><span className="ml-1">{s.avatar}</span>{s.displayName}</td>
                                 <td className="px-3 py-2.5">{s.level}</td>
@@ -600,6 +668,7 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                       <div className="flex flex-col sm:flex-row gap-2">
                         <input
                           className="input flex-1"
+                          data-testid="teacher-word-input"
                           value={newWordText}
                           onChange={(e) => setNewWordText(e.target.value)}
                           placeholder="اكتب كلمة أو جملة (مثال: القِرَاءَةُ تُغَذِّي العَقْلَ)"
@@ -620,11 +689,15 @@ export const TeacherDashboardModal: React.FC<TeacherDashboardModalProps> = ({ is
                       </div>
                       <p className="text-[10px] font-bold text-[#857b98]">تأكد من صحة التصنيف النحوي؛ الطلاب سيطابقون الكلمة بالشكل الصحيح.</p>
                     </form>
-                    {words.length === 0 ? (
-                      <EmptyState icon="📚" title="لا توجد كلمات مخصصة بعد" description="أضف أول كلمة من النموذج أعلاه." />
+                    {filteredWords.length === 0 ? (
+                      <EmptyState
+                        icon={query && words.length > 0 ? '🔎' : '📚'}
+                        title={query && words.length > 0 ? 'لا توجد كلمات تطابق بحثك' : 'لا توجد كلمات مخصصة بعد'}
+                        description={query && words.length > 0 ? 'جرّب كلمة أخرى أو امسح البحث.' : 'أضف أول كلمة من النموذج أعلاه.'}
+                      />
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {words.map((w) => {
+                        {filteredWords.map((w) => {
                           const meta = CATEGORY_META.find((m) => m.id === w.category);
                           return (
                             <div key={w.id} className="rounded-2xl border-2 border-[#eee5f8] bg-white p-3 flex items-center justify-between gap-2">

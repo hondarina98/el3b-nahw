@@ -1,0 +1,930 @@
+{
+  "generatedAt": "2026-12-25T21:52:23.656Z",
+  "pdfs": [
+    {
+      "file": "الأشكال.pdf",
+      "pages": 5,
+      "previewCount": 5
+    },
+    {
+      "file": "الجمل.pdf",
+      "pages": 17,
+      "previewCount": 17
+    },
+    {
+      "file": "العب نحوfinal.pdf",
+      "pages": 1,
+      "previewCount": 1
+    },
+    {
+      "file": "اللعبة 2.pdf",
+      "pages": 3,
+      "previewCount": 3
+    },
+    {
+      "file": "اللعبة1.pdf",
+      "pages": 5,
+      "previewCount": 5
+    },
+    {
+      "file": "حروف.pdf",
+      "pages": 10,
+      "previewCount": 10
+    },
+    {
+      "file": "مونتاج كروت ألعب نحو.pdf",
+      "pages": 5,
+      "previewCount": 5
+    }
+  ],
+  "totalPdfPages": 46,
+  "images": [
+    {
+      "path": "public/assets/brand/logo-128.png",
+      "width": 128,
+      "height": 128,
+      "bytes": 18584
+    },
+    {
+      "path": "public/assets/brand/logo-192.png",
+      "width": 192,
+      "height": 192,
+      "bytes": 36932
+    },
+    {
+      "path": "public/assets/brand/logo-256.png",
+      "width": 256,
+      "height": 256,
+      "bytes": 60036
+    },
+    {
+      "path": "public/assets/brand/logo-512.png",
+      "width": 512,
+      "height": 512,
+      "bytes": 208188
+    },
+    {
+      "path": "public/assets/brand/logo-64.png",
+      "width": 64,
+      "height": 64,
+      "bytes": 5746
+    },
+    {
+      "path": "public/assets/brand/logo-96.png",
+      "width": 96,
+      "height": 96,
+      "bytes": 11545
+    },
+    {
+      "path": "public/assets/cards/card-back-clean.jpg",
+      "width": 409,
+      "height": 591,
+      "bytes": 49989
+    },
+    {
+      "path": "public/assets/cards/card-back-official.jpeg",
+      "width": 827,
+      "height": 591,
+      "bytes": 87272
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r1c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10619
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r1c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9757
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r1c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10291
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r1c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10314
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r1c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10285
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r2c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10811
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r2c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9892
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r2c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10423
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r2c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9986
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r2c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9887
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r3c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10626
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r3c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9709
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r3c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10217
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r3c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10584
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r3c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10644
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r4c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10662
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r4c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9864
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r4c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10316
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r4c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12682
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r4c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13114
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r5c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10739
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r5c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9854
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r5c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10330
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r5c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13300
+    },
+    {
+      "path": "public/assets/cards/official/official-p1-r5c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13207
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r1c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9886
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r1c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8762
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r1c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9692
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r1c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10101
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r1c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9118
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r2c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9118
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r2c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10069
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r2c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9002
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r2c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9653
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r2c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9229
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r3c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9545
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r3c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9753
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r3c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9984
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r3c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10206
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r3c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9994
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r4c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9661
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r4c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9745
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r4c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 18138
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r4c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 16348
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r4c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13315
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r5c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13807
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r5c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13693
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r5c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13733
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r5c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13735
+    },
+    {
+      "path": "public/assets/cards/official/official-p2-r5c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13854
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r1c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12174
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r1c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10680
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r1c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13065
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r1c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12118
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r1c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9323
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r2c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9919
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r2c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9355
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r2c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8588
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r2c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10476
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r2c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 14107
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r3c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11991
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r3c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12229
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r3c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8188
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r3c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12276
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r3c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9197
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r4c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10764
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r4c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11917
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r4c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11236
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r4c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9063
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r4c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9016
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r5c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11737
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r5c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8873
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r5c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8968
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r5c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8738
+    },
+    {
+      "path": "public/assets/cards/official/official-p3-r5c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9099
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r1c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9019
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r1c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11440
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r1c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8028
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r1c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8971
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r1c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 14489
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r2c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8848
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r2c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10389
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r2c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10451
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r2c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8526
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r2c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9553
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r3c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11584
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r3c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11245
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r3c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12059
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r3c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12105
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r3c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9863
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r4c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11080
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r4c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 11913
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r4c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12185
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r4c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12774
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r4c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10342
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r5c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9487
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r5c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10267
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r5c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10983
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r5c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 10493
+    },
+    {
+      "path": "public/assets/cards/official/official-p4-r5c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 13563
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r1c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8714
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r1c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8447
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r1c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8586
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r1c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8173
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r1c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8301
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r2c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8781
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r2c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8562
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r2c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8432
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r2c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8813
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r2c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8084
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r3c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8688
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r3c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8423
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r3c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8567
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r3c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8103
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r3c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8197
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r4c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8860
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r4c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8628
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r4c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8559
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r4c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8954
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r4c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8094
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r5c1.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 7843
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r5c2.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9985
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r5c3.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 8697
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r5c4.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 9552
+    },
+    {
+      "path": "public/assets/cards/official/official-p5-r5c5.jpg",
+      "width": 240,
+      "height": 360,
+      "bytes": 12466
+    },
+    {
+      "path": "public/assets/characters/lion-temp.svg",
+      "svg": true,
+      "viewBox": "0 0 240 240",
+      "bytes": 3826
+    },
+    {
+      "path": "public/assets/characters/owl-temp.svg",
+      "svg": true,
+      "viewBox": "0 0 240 240",
+      "bytes": 3840
+    }
+  ],
+  "designFiles": [
+    {
+      "name": "WhatsApp Image 2026-12-24 at 12.05.25 PM.jpeg",
+      "bytes": 87272
+    },
+    {
+      "name": "الأشكال.pdf",
+      "bytes": 303033
+    },
+    {
+      "name": "الجمل.pdf",
+      "bytes": 974441
+    },
+    {
+      "name": "العب نحوfinal.pdf",
+      "bytes": 384646
+    },
+    {
+      "name": "اللعبة 2.pdf",
+      "bytes": 410583
+    },
+    {
+      "name": "اللعبة1.pdf",
+      "bytes": 556529
+    },
+    {
+      "name": "حروف.pdf",
+      "bytes": 605418
+    },
+    {
+      "name": "مونتاج كروت ألعب نحو.pdf",
+      "bytes": 893361
+    }
+  ],
+  "sourcePages": [
+    {
+      "name": "Gemini_Genebrated_Imabge_fd42e8ca880a017b_1.jpeg",
+      "bytes": 1976990
+    },
+    {
+      "name": "Gemini_Generated_Imabge_fd42e8ca880a017b_1.jpeg",
+      "bytes": 1691450
+    },
+    {
+      "name": "Gemini_Generated_Imagen_fd42e8ca880a017b_1.jpeg",
+      "bytes": 1706036
+    },
+    {
+      "name": "Gemini_Generated_Image_fd42e8ca880a017b.jpeg",
+      "bytes": 1624281
+    },
+    {
+      "name": "Gemini_Generated_Image_fd42e8ca880a017b_1.jpeg",
+      "bytes": 1547545
+    },
+    {
+      "name": "Gemini_Generated_Image_fd42e8ca880a017b_2.jpeg",
+      "bytes": 1657902
+    },
+    {
+      "name": "Gemini_Generated_Image_fd42e8ca880ga017b_1.jpeg",
+      "bytes": 1691450
+    },
+    {
+      "name": "Gemini_Generated_Image_fd42ebb8ca880a017b_1.jpeg",
+      "bytes": 1632121
+    },
+    {
+      "name": "Gemini_Generated_Image_fdd42e8ca880a017b_1.jpeg",
+      "bytes": 2068133
+    },
+    {
+      "name": "Gemini_Genernated_Image_fd42e8ca880a017b_1.jpeg",
+      "bytes": 1554240
+    }
+  ],
+  "helperPdfs": []
+}
